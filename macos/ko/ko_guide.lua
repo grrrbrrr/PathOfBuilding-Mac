@@ -559,6 +559,11 @@ local function panelLines(build)
 		if s.node.alloc then done = done + 1 elseif s.now then nowCount = nowCount + 1 end
 	end
 	add(s_format("^xFFD700레벨 %d ^7· 패시브 포인트 %d · 가이드 %d/%d 단계 찍음", lvl, availablePoints(build), done, #steps))
+	local cfg = build.configTab and build.configTab.input
+	local pen = cfg and cfg.resistancePenalty
+	if lvl < 65 and (pen == nil or pen == -60) then
+		add("^xFF9050저항이 -60%로 보이면: 설정 탭 '원소 저항 페널티'를 지금 막(1장 = 0%)으로 바꾸세요. PoB 기본값은 엔드게임이에요.")
+	end
 	if nowCount > 0 then
 		add(s_format("^x33FF77지금 %d개 더 찍을 수 있어요 ^8(트리에 초록 번호)", nowCount))
 	else
