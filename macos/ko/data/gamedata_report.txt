@@ -14,4 +14,5 @@ Data@StatDescriptions@passive_skill_stat_descriptions.csd: 207 blocks, +115 temp
 Data@StatDescriptions@skill_stat_descriptions.csd: 1907 blocks, +2158 templates
 Data@StatDescriptions@stat_descriptions.csd: 10776 blocks, +11298 templates
 Data@StatDescriptions@utility_flask_buff_stat_descriptions.csd: 8 blocks, +0 templates
+passive ids: 9731
 TOTAL names=15726 templates=15734 patch=0.5.5.10
