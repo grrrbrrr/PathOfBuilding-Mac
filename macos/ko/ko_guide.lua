@@ -426,6 +426,9 @@ function G.GearAt(stage, lvl)
 				["base_maximum_life"] = "+# to maximum Life", ["base_maximum_mana"] = "+# to maximum Mana", ["base_maximum_energy_shield"] = "+# to maximum Energy Shield",
 				["base_spirit"] = "+# to Spirit", ["additional_strength"] = "+# to Strength", ["additional_dexterity"] = "+# to Dexterity",
 				["additional_intelligence"] = "+# to Intelligence", ["base_movement_velocity_+%"] = "#% increased Movement Speed",
+				["local_energy_shield"] = "+# to maximum Energy Shield", ["local_armour"] = "+# to Armour", ["local_evasion_rating"] = "+# to Evasion Rating",
+				["local_energy_shield_+%"] = "#% increased Energy Shield", ["local_armour_+%"] = "#% increased Armour",
+				["local_evasion_rating_+%"] = "#% increased Evasion Rating", ["base_spirit_from_equipment"] = "+# to Spirit",
 			}
 			local prio, inPrio = {}, false
 			for i = 2, #lines do
