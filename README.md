@@ -1,3 +1,22 @@
+# Path of Building PoE2 for Mac — 한국어판
+
+[stevschmid/PathOfBuilding-Mac](https://github.com/stevschmid/PathOfBuilding-Mac) 포크에 한국어 표시를 더한 비공식 버전입니다 (PoE2 전용).
+
+- **한글 표시**: 렌더링 엔진(SimpleGraphic)이 ASCII만 그리던 것을 macOS CoreText로 한글을 그리도록 패치했습니다.
+- **번역**: 아이템·유니크·젬·속성 문구·패시브 노드 이름은 게임 클라이언트의 한국어 텍스트(Exiled Exchange 2 데이터, MIT)를 사용하고, PoB 고유 UI는 직접 번역했습니다.
+- **한국어 검색**: 패시브 트리, 아이템 DB, 젬 선택창에서 한국어로 검색할 수 있습니다.
+- **업데이트**: PoB 본체 코드는 건드리지 않으므로 앱 안의 업데이트(Ctrl+U)로 공식 최신 버전을 그대로 받습니다. 번역 사전은 매주 자동 갱신되고 앱 실행 시 내려받습니다.
+
+## 설치
+
+1. [Releases](https://github.com/grrrbrrr/PathOfBuilding-Mac/releases)에서 `PathOfBuilding-Mac-PoE2-KR.dmg`를 받아 앱을 Applications로 옮깁니다.
+2. 서명되지 않은 앱이라 처음 한 번 터미널에서 실행합니다:
+   `xattr -cr "/Applications/Path of Building PoE2 KR.app"`
+
+번역을 끄려면 `~/Library/Application Support/PathOfBuildingMacPoE2KR/ko_disabled` 파일을 만드세요.
+
+---
+
 # PathOfBuilding-Mac
 
 Unofficial macOS port of Path of Building, an offline build planner for Path of Exile.
