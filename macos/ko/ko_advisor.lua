@@ -317,6 +317,7 @@ function A.currentLeague()
 		local cs = build and build.importTab and build.importTab.controls and build.importTab.controls.charSelect
 		local e = cs and cs.list and cs.list[cs.selIndex or 0]
 		lg = e and e.char and e.char.league
+		if not lg and build and build.importTab then lg = build.importTab.lastLeague end
 	end
 	if lg then
 		if lg ~= A.savedLeague and leagueFile then
@@ -573,9 +574,19 @@ local function refresh()
 	local imp = build.importTab
 	local cs = imp.controls and imp.controls.charSelect
 	if not cs or not cs.list or not cs.list[cs.selIndex or 0] then
-		A.status = "빌드 가져오기 탭에서 캐릭터를 한 번 선택하세요"
+		-- after a restart the list is empty: fetch it (PoB re-selects the
+		-- last imported character) and refresh once it arrives
+		if imp.DownloadCharacterList and not A.listRequested then
+			A.listRequested = os.time()
+			A.pendingRefresh = true
+			pcall(imp.DownloadCharacterList, imp)
+			A.status = "캐릭터 목록 불러오는 중..."
+		else
+			A.status = "빌드 가져오기 탭에서 캐릭터를 한 번 선택하세요"
+		end
 		return
 	end
+	A.pendingRefresh = nil
 	A.lastFetch = os.time()
 	A.status = "캐릭터 불러오는 중..."
 	imp:DownloadCharacter(function(charData)
@@ -704,6 +715,17 @@ local function tick()
 		pcall(ensureButton, build)
 	end
 	if A.trq then pcall(A.trq.ProcessQueue, A.trq) end
+	if A.pendingRefresh and build and build.importTab then
+		local cs = build.importTab.controls and build.importTab.controls.charSelect
+		if cs and cs.list and cs.list[cs.selIndex or 0] then
+			A.pendingRefresh = nil
+			pcall(refresh)
+		elseif A.listRequested and os.time() - A.listRequested > 30 then
+			A.pendingRefresh = nil
+			A.listRequested = nil
+			A.status = "캐릭터 목록을 못 받았어요. 빌드 가져오기 탭에서 로그인 상태를 확인하세요"
+		end
+	end
 	if _G.PoBKoreanCoach then pcall(_G.PoBKoreanCoach.Tick) end
 	if _G.PoBKoreanGuide then pcall(_G.PoBKoreanGuide.Tick) end
 	if A.queue then

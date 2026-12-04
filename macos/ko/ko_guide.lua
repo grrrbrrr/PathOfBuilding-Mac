@@ -505,28 +505,32 @@ function G.PriceTargets(build)
 	if not A or not A.searchPrice then G.status = "시세 조회 기능을 못 찾았어요" return end
 	if not league then
 		-- fetch the character once to learn the league, then price
-		if A.refresh and not G.waitingLeague then
-			G.waitingLeague = true
+		if A.refresh then
 			pcall(A.refresh)
-			G.status = "리그 확인하려고 캐릭터 불러오는 중... 잠시 후 '시세 확인'을 다시 누르세요"
+			G.priceAfterLeague = os.time()
+			G.status = "리그 확인하려고 캐릭터 불러오는 중... 끝나면 자동으로 시세를 찾아요"
 		else
 			G.status = "리그를 모르겠어요. '빌드 가져오기'에서 캐릭터를 한 번 고른 뒤 다시 누르세요"
 		end
-		G.waitingLeague = nil
 		return
 	end
 	local lvl = charLevel(build)
+	G.priceTotal, G.priceDone = 0, 0
+	G.priceStarted = os.time()
 	for _, e in ipairs(G.TargetsAt(build, stage, lvl)) do
 		local q = G.TargetQuery(e, lvl)
 		if q then
 			local key = e.slot
 			G.prices[key] = { pending = true }
+			G.priceTotal = G.priceTotal + 1
 			A.searchPrice(q, league, function(res, err)
 				G.prices[key] = { res = res, err = err, lvl = lvl }
+				G.priceDone = G.priceDone + 1
+				G.priceDirty = true
 			end)
 		end
 	end
-	G.status = "거래소에서 부위별 시세 확인 중... (요청 제한 때문에 몇십 초 걸려요)"
+	G.status = ""
 end
 
 local ESSENCE = {
@@ -1336,6 +1340,16 @@ function G.OpenPopup()
 	end, function() G.stageManual = nil G.cache = nil reopen() end)
 	y = y + 30
 	t_insert(controls, mk("LabelControl", { "TOPLEFT", nil, "TOPLEFT" }, { 20, y, 0, 14 }, function()
+		if G.priceTotal and G.priceTotal > 0 and (G.priceDone or 0) < G.priceTotal then
+			local n, d = G.priceTotal, G.priceDone or 0
+			local spin = ({ "◐", "◓", "◑", "◒" })[m_floor(os.clock() * 6) % 4 + 1]
+			return s_format("^x33FF77%s 시세 확인 중 %s%s ^7%d/%d ^8(%d초) — 거래소 요청 제한 때문에 천천히 와요",
+				spin, string.rep("■", d), string.rep("□", n - d), d, n, os.time() - (G.priceStarted or os.time()))
+		end
+		if G.priceAfterLeague then
+			local spin = ({ "◐", "◓", "◑", "◒" })[m_floor(os.clock() * 6) % 4 + 1]
+			return "^x33FF77" .. spin .. " ^7" .. G.status
+		end
 		return "^8" .. (G.status ~= "" and G.status or (g.name .. "  " .. tostring(g.link or "")))
 	end))
 	y = y + 22
@@ -1377,15 +1391,125 @@ function G.OpenPopup()
 	main:OpenPopup(W, y + 34, "가이드 · " .. g.name, controls, nil, nil, "close")
 end
 
+-- ---------------------------------------------------------------- remote control
+-- Lets Claude drive these features when clicks cannot reach the window:
+-- one command per line in ~/Downloads/.pob_cmd (whitelisted names only, no
+-- code is run), state written to ~/Downloads/.pob_status.txt.
+local CMD_FILE = home and (home .. "/Downloads/.pob_cmd")
+local STATUS_FILE = home and (home .. "/Downloads/.pob_status.txt")
+
+local function writeStatus(extra)
+	if not STATUS_FILE then return end
+	local build = currentBuild()
+	local A = _G.PoBKoreanAdvisor
+	local C = _G.PoBKoreanCoach
+	local L = { "time " .. os.date("%H:%M:%S") }
+	local top = main and main.popups and main.popups[1]
+	t_insert(L, "popup " .. tostring(top and top.title))
+	if build then
+		t_insert(L, s_format("build %s lvl %s view %s", tostring(build.buildName), tostring(build.characterLevel), tostring(build.viewMode)))
+		local st = G.Stage(build)
+		t_insert(L, "guide " .. tostring(G.group and G.group.name) .. " stage " .. tostring(st and st.label))
+	end
+	t_insert(L, "league " .. tostring(A and A.currentLeague and A.currentLeague()))
+	t_insert(L, "advisor " .. tostring(A and A.status))
+	t_insert(L, "guideStatus " .. tostring(G.status))
+	t_insert(L, "coach " .. tostring(C and C.status))
+	t_insert(L, s_format("prices %s/%s", tostring(G.priceDone), tostring(G.priceTotal)))
+	for slot, p in pairs(G.prices or {}) do
+		local r = p.res
+		t_insert(L, s_format("  %s: %s", slot, p.pending and "pending" or p.err or (r and (r.count == 0 and "no listings" or s_format("%s %s (min %s, n=%s)", tostring(r.amount), tostring(r.currency), tostring(r.min), tostring(r.count)))) or "?"))
+	end
+	if A and A.results then
+		for _, row in ipairs(A.results) do
+			t_insert(L, s_format("  item %s -> %s %s", tostring(row.name), tostring(A.finalVerdict and A.finalVerdict(row)), t_concat(row.reasons or {}, "; ")))
+		end
+	end
+	if extra then G.lastRemote = os.date("%H:%M:%S ") .. extra end
+	if G.lastRemote then t_insert(L, "last " .. G.lastRemote) end
+	local f = io.open(STATUS_FILE, "w")
+	if f then f:write(t_concat(L, "\n") .. "\n") f:close() end
+end
+G.WriteStatus = writeStatus
+
+local REMOTE = {
+	open_guide = function() main:ClosePopup() G.OpenPopup() end,
+	close_popup = function() main:ClosePopup() end,
+	view_target = function() G.view = "target" main:ClosePopup() G.OpenPopup() end,
+	view_now = function() G.view = nil main:ClosePopup() G.OpenPopup() end,
+	price = function(b) G.PriceTargets(b) end,
+	advisor_refresh = function() local A = _G.PoBKoreanAdvisor if A then A.refresh() end end,
+	advisor_open = function() local A = _G.PoBKoreanAdvisor if A then main:ClosePopup() A.OpenPopup() end end,
+	coach_open = function() local C = _G.PoBKoreanCoach if C then main:ClosePopup() C.OpenDashboard() end end,
+	filter_open = function() main:ClosePopup() G.OpenFilterPopup(nil) end,
+	filter_make = function(b) G.SaveFilter(b) main:ClosePopup() G.OpenFilterPopup(G.BuildFilter(b), "방금 만든 가이드 필터") end,
+	show_tree = function() G.Show("TREE") end, show_skills = function() G.Show("SKILLS") end,
+	show_items = function() G.Show("ITEMS") end, show_mine = function() G.ShowMine() end,
+	tab_tree = function(b) b.viewMode = "TREE" end, tab_skills = function(b) b.viewMode = "SKILLS" end,
+	tab_items = function(b) b.viewMode = "ITEMS" end, tab_calcs = function(b) b.viewMode = "CALCS" end,
+	tab_config = function(b) b.viewMode = "CONFIG" end, tab_import = function(b) b.viewMode = "IMPORT" end,
+	stage_auto = function() G.stageManual = nil G.cache = nil end,
+	stage_1 = function() G.stageManual = 1 G.cache = nil end, stage_2 = function() G.stageManual = 2 G.cache = nil end,
+	stage_3 = function() G.stageManual = 3 G.cache = nil end, stage_4 = function() G.stageManual = 4 G.cache = nil end,
+	stage_5 = function() G.stageManual = 5 G.cache = nil end,
+	status = function() end,
+}
+
+local nextPoll = 0
+local function pollRemote()
+	if not CMD_FILE or os.clock() < nextPoll then return end
+	nextPoll = os.clock() + 1
+	local f = io.open(CMD_FILE, "r")
+	if not f then
+		if G.statusDirtyAt and os.time() - G.statusDirtyAt < 120 then writeStatus() end
+		return
+	end
+	local text = f:read("*a") or ""
+	f:close()
+	os.remove(CMD_FILE)
+	local build = currentBuild()
+	local done = {}
+	for name in text:gmatch("[%w_]+") do
+		local fn = REMOTE[name]
+		if fn and build then
+			local ok, err = pcall(fn, build)
+			t_insert(done, name .. (ok and "" or (" ERROR " .. tostring(err))))
+		else
+			t_insert(done, name .. " (unknown)")
+		end
+	end
+	G.statusDirtyAt = os.time()
+	writeStatus(t_concat(done, ", "))
+end
+
 function G.Tick()
 	if not G.inited then pcall(G.Init) end
 	pcall(hookTree)
+	pcall(pollRemote)
 	-- Ctrl+G opens the guide window
 	local down = type(IsKeyDown) == "function" and IsKeyDown("CTRL") and IsKeyDown("g")
 	if down and not G.keyWasDown and main and #(main.popups or {}) == 0 and currentBuild() then
 		pcall(G.OpenPopup)
 	end
 	G.keyWasDown = down
+	local top = main and main.popups and main.popups[1]
+	local ours = top and type(top.title) == "string" and top.title:sub(1, #"가이드 ·") == "가이드 ·"
+	if G.priceDirty and ours then
+		G.priceDirty = false
+		main:ClosePopup()
+		pcall(G.OpenPopup)
+	end
+	if G.priceAfterLeague then
+		local A = _G.PoBKoreanAdvisor
+		if A and A.currentLeague and A.currentLeague() then
+			G.priceAfterLeague = nil
+			local build = currentBuild()
+			if build then pcall(G.PriceTargets, build) end
+		elseif os.time() - G.priceAfterLeague > 60 then
+			G.priceAfterLeague = nil
+			G.status = "리그를 못 알아냈어요. 빌드 가져오기 탭에서 로그인·캐릭터를 확인하세요"
+		end
+	end
 	-- regenerate the filter file when level, stage or AI plan changes
 	if G.autoFilter and G.group then
 		if G.filterMade == nil and userDir then
