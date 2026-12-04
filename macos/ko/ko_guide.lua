@@ -195,6 +195,8 @@ function G.Init()
 	for _, g in ipairs(G.groups or {}) do
 		if g.key == want then G.group = g end
 	end
+	-- nothing chosen yet: use the newest guide found
+	if not G.group and not want and G.groups and G.groups[1] then G.Use(G.groups[1]) end
 end
 
 -- ---------------------------------------------------------------- level logic
@@ -692,6 +694,12 @@ end
 function G.Tick()
 	if not G.inited then pcall(G.Init) end
 	pcall(hookTree)
+	-- Ctrl+G opens the guide window
+	local down = type(IsKeyDown) == "function" and IsKeyDown("CTRL") and IsKeyDown("g")
+	if down and not G.keyWasDown and main and #(main.popups or {}) == 0 and currentBuild() then
+		pcall(G.OpenPopup)
+	end
+	G.keyWasDown = down
 end
 
 return G
