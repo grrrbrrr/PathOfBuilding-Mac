@@ -414,6 +414,11 @@ local function refresh()
 			A.status = "캐릭터를 불러오지 못했어요"
 			return
 		end
+		A.lastChar = charData
+		if charData.level and build.characterLevel ~= charData.level and build.characterLevelAutoMode == false then
+			-- keep PoB's level in sync so the coach notices level-ups
+			build.characterLevel = charData.level
+		end
 		A.queue = coroutine.create(function() evaluate(build, charData) end)
 	end)
 end
@@ -501,6 +506,12 @@ local function ensureButton(build)
 	end, function()
 		A.OpenPopup()
 	end)
+	c.koCoach = make("ButtonControl", { "LEFT", c.koAdvisor, "RIGHT" }, { 4, 0, 72, 20 }, function()
+		local C = _G.PoBKoreanCoach
+		return (C and C.running) and "^x8888FF코치..." or "코치"
+	end, function()
+		if _G.PoBKoreanCoach then _G.PoBKoreanCoach.OpenPopup() end
+	end)
 end
 
 -- Per-frame tick: add the button, step the evaluation, auto refresh.
@@ -510,6 +521,7 @@ local function tick()
 		pcall(ensureButton, build)
 	end
 	if A.trq then pcall(A.trq.ProcessQueue, A.trq) end
+	if _G.PoBKoreanCoach then pcall(_G.PoBKoreanCoach.Tick) end
 	if A.queue then
 		local ok, err = coroutine.resume(A.queue)
 		if not ok then

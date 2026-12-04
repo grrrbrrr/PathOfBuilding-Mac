@@ -375,12 +375,14 @@ local function startDictionaryDownload()
 		local f = io.open(downloadDir .. "ko_overlay.lua", "wb")
 		if f then f:write(response.body) f:close() end
 	end)
-	pcall(launch.DownloadPage, launch, "https://raw.githubusercontent.com/grrrbrrr/PathOfBuilding-Mac/master/macos/ko/ko_advisor.lua", function(response, errMsg)
-		if errMsg or type(response) ~= "table" or type(response.body) ~= "string" then return end
-		if not loadstring(response.body) or not s_find(response.body, "PoBKoreanAdvisor", 1, true) then return end
-		local f = io.open(downloadDir .. "ko_advisor.lua", "wb")
-		if f then f:write(response.body) f:close() end
-	end)
+	for file, marker in pairs({ ["ko_advisor.lua"] = "PoBKoreanAdvisor", ["ko_coach.lua"] = "PoBKoreanCoach" }) do
+		pcall(launch.DownloadPage, launch, "https://raw.githubusercontent.com/grrrbrrr/PathOfBuilding-Mac/master/macos/ko/" .. file, function(response, errMsg)
+			if errMsg or type(response) ~= "table" or type(response.body) ~= "string" then return end
+			if not loadstring(response.body) or not s_find(response.body, marker, 1, true) then return end
+			local f = io.open(downloadDir .. file, "wb")
+			if f then f:write(response.body) f:close() end
+		end)
+	end
 	for _, name in ipairs(DATA_FILES) do
 		pcall(launch.DownloadPage, launch, RAW_BASE .. name, function(response, errMsg)
 			if errMsg or type(response) ~= "table" or type(response.body) ~= "string" then
@@ -400,21 +402,19 @@ local function startDictionaryDownload()
 end
 
 -- Item advisor (템 매니저): prefer the downloaded copy, fall back to bundled.
-local advisor
-do
-	local chunk = downloadDir and loadfile(downloadDir .. "ko_advisor.lua")
+local function loadModuleFile(file)
+	local chunk = downloadDir and loadfile(downloadDir .. file)
 	local ok, res = false, nil
 	if chunk then ok, res = pcall(chunk, dir) end
 	if not ok or type(res) ~= "table" then
-		chunk = loadfile(dir .. "ko_advisor.lua")
+		chunk = loadfile(dir .. file)
 		if chunk then ok, res = pcall(chunk, dir) end
 	end
-	if ok and type(res) == "table" then
-		advisor = res
-	else
-		ConLog("advisor not loaded: %s", tostring(res))
-	end
+	if ok and type(res) == "table" then return res end
+	ConLog("%s not loaded: %s", file, tostring(res))
 end
+local advisor = loadModuleFile("ko_advisor.lua")
+loadModuleFile("ko_coach.lua")
 
 local function installLateHooks()
 	startDictionaryDownload()
