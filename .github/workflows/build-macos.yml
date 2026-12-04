@@ -1,37 +1,24 @@
-name: Build macOS
+name: Build macOS (PoE2 Korean)
 
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+env:
+  BUNDLE_NAME: "Path of Building PoE2 KR"
+  BUNDLE_ID: io.github.grrrbrrr.PathOfBuildingMacPoE2KR
+  APP_SUPPORT_DIR: PathOfBuildingMacPoE2KR
+  DMG_NAME: PathOfBuilding-Mac-PoE2-KR
+  POB_VERSION: "0.23.1"
+
 jobs:
   build:
-    name: ${{ matrix.name }}
     runs-on: macos-15
-    timeout-minutes: 90
-
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Path of Building
-            lua_tree: PathOfBuilding
-            version: "2.66.2"
-            bundle_name: "Path of Building"
-            bundle_id: ch.spidy.PathOfBuildingMac
-            app_support_dir: PathOfBuildingMac
-            dmg_name: PathOfBuilding-Mac
-          - name: Path of Building - PoE2
-            lua_tree: PathOfBuilding-PoE2
-            version: "0.15.0"
-            bundle_name: "Path of Building - PoE2"
-            bundle_id: ch.spidy.PathOfBuildingMacPoE2
-            app_support_dir: PathOfBuildingMacPoE2
-            dmg_name: PathOfBuilding-Mac-PoE2
-
+    timeout-minutes: 120
     steps:
       - name: Checkout (with submodules)
         uses: actions/checkout@v4
@@ -45,37 +32,57 @@ jobs:
           key: vcpkg-${{ hashFiles('SimpleGraphic/vcpkg.json', 'SimpleGraphic/vcpkg-configuration.json', 'vcpkg-triplets/arm64-osx-pob.cmake') }}
           restore-keys: vcpkg-
 
-      # Stop pkg-config from leaking Homebrew's openssl into the curl build.
       - name: Isolate from Homebrew
         run: echo "PKG_CONFIG_PATH=" >> $GITHUB_ENV
 
       - name: Configure
         run: >
           cmake -B build -DCMAKE_BUILD_TYPE=Release
-          -DPOB_LUA_TREE="${{ github.workspace }}/${{ matrix.lua_tree }}"
-          -DPOB_BUNDLE_VERSION="${{ matrix.version }}"
-          -DPOB_BUNDLE_NAME="${{ matrix.bundle_name }}"
-          -DPOB_BUNDLE_ID="${{ matrix.bundle_id }}"
-          -DPOB_APP_SUPPORT_DIR="${{ matrix.app_support_dir }}"
+          -DPOB_LUA_TREE="${{ github.workspace }}/PathOfBuilding-PoE2"
+          -DPOB_BUNDLE_VERSION="${POB_VERSION}"
+          -DPOB_BUNDLE_NAME="${BUNDLE_NAME}"
+          -DPOB_BUNDLE_ID="${BUNDLE_ID}"
+          -DPOB_APP_SUPPORT_DIR="${APP_SUPPORT_DIR}"
+          2>&1 | tee configure.log; exit ${PIPESTATUS[0]}
 
       - name: Build
-        run: cmake --build build
+        run: set -o pipefail; cmake --build build 2>&1 | tee build.log
+
+      - name: Report build errors
+        if: failure()
+        run: |
+          # Surface compiler errors as annotations (readable without log access).
+          for f in configure.log build.log; do
+            [ -f "$f" ] || continue
+            grep -nE "error:|Error |FAILED|CMake Error" "$f" | head -40 | while IFS= read -r line; do
+              echo "::error title=$f::${line:0:900}"
+            done
+            echo "::error title=$f tail::$(tail -c 3500 "$f" | sed ':a;N;$!ba;s/\n/%0A/g')"
+          done
 
       - name: Install
         run: cmake --install build --prefix "${{ runner.temp }}/stage"
 
+      - name: Check Korean overlay
+        run: |
+          APP="${{ runner.temp }}/stage/${BUNDLE_NAME}.app"
+          test -f "$APP/Contents/Resources/ko/ko_overlay.lua"
+          test -f "$APP/Contents/Resources/ko/data/ko_names.lua"
+          brew list luajit >/dev/null 2>&1 || brew install luajit
+          luajit macos/ko/tools/selftest.lua "$APP/Contents/Resources/ko/"
+
       - name: Ad-hoc sign
-        run: macos/sign.sh "${{ runner.temp }}/stage/${{ matrix.bundle_name }}.app"
+        run: macos/sign.sh "${{ runner.temp }}/stage/${BUNDLE_NAME}.app"
 
       - name: Verify signature
-        run: codesign --verify --deep --strict --verbose=2 "${{ runner.temp }}/stage/${{ matrix.bundle_name }}.app"
+        run: codesign --verify --deep --strict --verbose=2 "${{ runner.temp }}/stage/${BUNDLE_NAME}.app"
 
       - name: Package DMG
-        run: macos/make-dmg.sh "${{ runner.temp }}/stage/${{ matrix.bundle_name }}.app" "${{ runner.temp }}/${{ matrix.dmg_name }}.dmg"
+        run: macos/make-dmg.sh "${{ runner.temp }}/stage/${BUNDLE_NAME}.app" "${{ runner.temp }}/${DMG_NAME}.dmg"
 
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.bundle_name }}-${{ github.sha }}
-          path: ${{ runner.temp }}/${{ matrix.dmg_name }}.dmg
+          name: ${{ env.DMG_NAME }}-${{ github.sha }}
+          path: ${{ runner.temp }}/${{ env.DMG_NAME }}.dmg
           if-no-files-found: error

@@ -1,0 +1,42 @@
+# Weekly refresh of the Korean dictionaries from Exiled Exchange 2's game-text
+# export. The app downloads the refreshed files at startup (see
+# macos/ko/ko_overlay.lua), so translations follow game updates without a new
+# DMG.
+name: Refresh Korean dictionary
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch Exiled Exchange 2 data
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/Kvan7/Exiled-Exchange-2.git /tmp/ee2
+          git -C /tmp/ee2 sparse-checkout set renderer/public/data/en renderer/public/data/ko
+
+      - name: Fetch latest PoB PoE2 tree (coverage report)
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git /tmp/pob
+          git -C /tmp/pob sparse-checkout set src/TreeData
+
+      - name: Rebuild dictionaries
+        run: |
+          TREE=$(ls -d /tmp/pob/src/TreeData/0_* | sort -V | tail -1)/tree.json
+          python3 macos/ko/tools/build_dict.py /tmp/ee2/renderer/public/data macos/ko/data "$TREE" | tee -a $GITHUB_STEP_SUMMARY
+
+      - name: Commit changes
+        run: |
+          if git diff --quiet; then echo "No changes"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Refresh Korean dictionary from Exiled Exchange 2"
+          git push

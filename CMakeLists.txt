@@ -212,6 +212,12 @@ if (EXISTS "${POB_LUA_TREE}/src/Launch.lua")
         DESTINATION "${POB_RES_DEST}/src"
     )
 
+    # Korean translation overlay, loaded by mac_entry.lua from the bundle.
+    install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/macos/ko/"
+        DESTINATION "${POB_RES_DEST}/ko"
+        PATTERN "tools" EXCLUDE
+    )
+
     # Generate a stripped manifest.xml from upstream's at configure time.
     # PoB's in-app updater needs this file to:
     #   (1) know what version is installed (drives the changelog popup),

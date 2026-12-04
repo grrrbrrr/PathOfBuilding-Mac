@@ -1,7 +1,7 @@
 [submodule "SimpleGraphic"]
 	path = SimpleGraphic
-	url = git@github.com:stevschmid/PathOfBuilding-SimpleGraphic.git
-	branch = macos-port
+	url = https://github.com/grrrbrrr/PathOfBuilding-SimpleGraphic.git
+	branch = macos-port-ko
 [submodule "PathOfBuilding"]
 	path = PathOfBuilding
 	url = https://github.com/PathOfBuildingCommunity/PathOfBuilding.git

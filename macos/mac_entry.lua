@@ -319,6 +319,25 @@ end
 -- Hand off to upstream Launch.lua. cwd at this point is src/ (set by the
 -- launcher → sys_main → SetWorkDir from our entry script's path), so a
 -- relative dofile resolves correctly.
+-- Korean overlay (grrrbrrr fork). Lives in the read-only bundle at
+-- Contents/Resources/ko, outside PoB's src tree, so PoB updates never touch
+-- it. See macos/ko/ko_overlay.lua.
+do
+    local base = os.getenv("SG_BASE_PATH")
+    if base then
+        local koDir = base .. "/ko/"
+        local chunk, err = loadfile(koDir .. "ko_overlay.lua")
+        if chunk then
+            local ok, runErr = pcall(chunk, koDir)
+            if not ok then
+                ConPrintf("Korean overlay failed: %s", tostring(runErr))
+            end
+        else
+            ConPrintf("Korean overlay not found: %s", tostring(err))
+        end
+    end
+end
+
 dofile("Launch.lua")
 
 -- Mac app update notifier.
@@ -378,7 +397,7 @@ do
             "Install it to keep game data updates working.",
             "Open Download Page",
             function()
-                OpenURL("https://github.com/stevschmid/PathOfBuilding-Mac/releases/latest")
+                OpenURL("https://github.com/grrrbrrr/PathOfBuilding-Mac/releases/latest")
             end,
             "Skip This Version",
             function()
@@ -395,7 +414,7 @@ do
         origOnInit(self, ...)
         pcall(function()
             self:DownloadPage(
-                "https://api.github.com/repos/stevschmid/PathOfBuilding-Mac/releases/latest",
+                "https://api.github.com/repos/grrrbrrr/PathOfBuilding-Mac/releases/latest",
                 function(...)
                     pcall(onCheckResult, ...)
                 end)
