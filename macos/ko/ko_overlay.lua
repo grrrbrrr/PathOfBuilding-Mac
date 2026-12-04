@@ -225,6 +225,11 @@ translateCore = function(core, depth)
 	local label, sep, rest = s_match(core, "^([^:]-)(:%s*)(.*)$")
 	if label and label ~= "" and hasLetters(label) then
 		local kl = exact[label] or exact[label .. ":"]
+		if not kl then
+			local lk, lt = tokenize(label)
+			local tpl = #lt > 0 and templates[lk]
+			if tpl then kl = fillTemplate(tpl, lt) end
+		end
 		if kl then
 			kl = s_gsub(kl, ":$", "")
 			if rest == "" then
@@ -262,6 +267,52 @@ end
 local cache, cacheSize = {}, 0
 local CACHE_LIMIT = 40000
 
+-- A line whose words are coloured separately ("Is the enemy ^xFF0000Burning^7?")
+-- is translated as a whole, then the coloured words are recoloured in Korean.
+local COLOR_PAT = "%^x%x%x%x%x%x%x"
+local function splitColors(line)
+	local segs, pos = {}, 1
+	local cur = nil
+	while pos <= #line do
+		local cs, ce = s_find(line, COLOR_PAT, pos)
+		local ds, de = s_find(line, "%^%d", pos)
+		local bs, be = cs, ce
+		if ds and (not bs or ds < bs) then bs, be = ds, de end
+		if not bs then
+			t_insert(segs, { cur, s_sub(line, pos) })
+			break
+		end
+		if bs > pos then t_insert(segs, { cur, s_sub(line, pos, bs - 1) }) end
+		cur = s_sub(line, bs, be)
+		pos = be + 1
+	end
+	return segs
+end
+
+local function translateWholeLine(line)
+	local segs = splitColors(line)
+	if #segs < 2 then return nil end
+	local plain = {}
+	for _, sg in ipairs(segs) do t_insert(plain, sg[2]) end
+	local full = t_concat(plain)
+	local lead, core, trail = s_match(full, "^(%s*)(.-)(%s*)$")
+	if core == "" or not hasLetters(core) then return nil end
+	local res = translateCore(core)
+	if not res then return nil end
+	local baseColor = segs[1][1] or ""
+	for i, sg in ipairs(segs) do
+		local c, txt = sg[1], sg[2]:match("^%s*(.-)%s*$")
+		if i > 1 and c and c ~= baseColor and txt ~= "" then
+			local tk = exact[txt] or txt
+			local a, b = s_find(res, tk, 1, true)
+			if a then
+				res = s_sub(res, 1, a - 1) .. c .. tk .. (baseColor ~= "" and baseColor or "^7") .. s_sub(res, b + 1)
+			end
+		end
+	end
+	return baseColor .. lead .. res .. trail
+end
+
 local function translate(text)
 	if type(text) ~= "string" or text == "" then
 		return text
@@ -293,6 +344,23 @@ local function translate(text)
 			pos = be + 1
 		end
 		res = t_concat(parts)
+		if s_find(text, "%^") then
+			-- lines still in English after per-segment translation: try whole-line
+			local out, changed = {}, false
+			local resLines, srcLines = {}, {}
+			for l in (res .. "\n"):gmatch("([^\n]*)\n") do t_insert(resLines, l) end
+			for l in (text .. "\n"):gmatch("([^\n]*)\n") do t_insert(srcLines, l) end
+			if #resLines == #srcLines then
+				for i, l in ipairs(srcLines) do
+					local stripped = resLines[i]:gsub("%^x%x%x%x%x%x%x", ""):gsub("%^%d", "")
+					if s_find(l, "%^") and s_find(stripped, "%a%a") then
+						local w = translateWholeLine(l)
+						if w then resLines[i] = w; changed = true end
+					end
+				end
+				if changed then res = t_concat(resLines, "\n") end
+			end
+		end
 	end
 	if cacheSize >= CACHE_LIMIT then
 		cache, cacheSize = {}, 0

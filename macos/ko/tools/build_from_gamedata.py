@@ -33,7 +33,7 @@ def table(lang, name):
     return None
 
 for tname, col in [("PassiveSkills", "Name"), ("Ascendancy", "Name"), ("Characters", "Name"),
-                   ("BaseItemTypes", "Name"), ("ActiveSkills", "DisplayedName"), ("Words", "Text2")]:
+                   ("BaseItemTypes", "Name"), ("ActiveSkills", "DisplayedName"), ("Words", "Text2"), ("WorldAreas", "Name")]:
     en, ko = table("English", tname), table("Korean", tname)
     if not en or not ko or len(en) != len(ko):
         report.append("table %s: missing or misaligned (%s/%s)" % (tname, en and len(en), ko and len(ko)))

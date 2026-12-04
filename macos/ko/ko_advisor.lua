@@ -382,7 +382,7 @@ local function evaluate(build, charData)
 	end
 	A.results = rows
 	A.target = entry and (entry.label or entry.buildName) or nil
-	A.status = s_format("%s 기준 %d개 확인", os.date("%H:%M"), #rows)
+	A.status = s_format("%s 기준 · 장비 %d개 · 가방 %d개 · 판정 %d개", os.date("%H:%M"), #(charData.equipment or {}), #(charData.inventory or {}), #rows)
 end
 
 local function finalVerdict(row)

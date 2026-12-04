@@ -48,6 +48,7 @@ TABLES = [
     {"name": "ActiveSkills", "columns": ["Id", "DisplayedName"]},
     {"name": "Ascendancy", "columns": ["Id", "Name"]},
     {"name": "Characters", "columns": ["Id", "Name"]},
+    {"name": "WorldAreas", "columns": ["Id", "Name"]},
 ]
 STAT_FILES = [
     "stat_descriptions.csd",
