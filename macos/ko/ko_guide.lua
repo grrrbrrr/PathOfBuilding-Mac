@@ -60,7 +60,10 @@ local function stageName(label)
 	if STAGE_KO[label] then return STAGE_KO[label] end
 	local w, rest = label:match("^(%a+)%s+(.+)$")
 	local pre = ({ Early = "초반", Mid = "중반", Late = "후반" })[w or ""]
-	return pre and (pre .. " " .. rest) or label
+	if not pre then return label end
+	local words = { Fire = "화염", Ice = "냉기", Cold = "냉기", Lightning = "번개", Sand = "모래", Chaos = "카오스", Minion = "소환수", Mapping = "맵핑", Bossing = "보스" }
+	rest = rest:gsub("(%a+)", function(w2) return words[w2] or (w2 == "and" and "·") or w2 end):gsub(" · ", "·")
+	return pre .. " " .. rest
 end
 
 local function currentBuild() return main and main.modes and main.modes.BUILD end
@@ -1316,26 +1319,26 @@ function G.OpenPopup()
 	end
 	controls.mine.enabled = function() return saved ~= nil end
 	y = y + 30
-	controls.tree = mk("ButtonControl", nil, { -330, y, 140, 20 }, function()
+	controls.tree = mk("ButtonControl", nil, { -210, y, 130, 20 }, function()
 		return G.showOnTree and "트리 번호: 켜짐" or "트리 번호: 꺼짐"
 	end, function()
 		G.showOnTree = not G.showOnTree
 		if G.showOnTree and build then build.viewMode = "TREE" main:ClosePopup() end
 	end)
-	controls.other = mk("ButtonControl", nil, { -180, y, 140, 20 }, function()
+	controls.other = mk("ButtonControl", nil, { -70, y, 130, 20 }, function()
 		return G.view == "target" and "^x33FF77지금 할 것 보기" or "^x33FF77목표 템 수치"
 	end, function() G.view = (G.view == "target") and nil or "target" reopen() end)
-	controls.filter = mk("ButtonControl", nil, { -480, y, 140, 20 }, "아이템 필터", function()
+	controls.filter = mk("ButtonControl", nil, { -350, y, 130, 20 }, "아이템 필터", function()
 		main:ClosePopup()
 		G.OpenFilterPopup(nil)
 	end)
-	controls.coach = mk("ButtonControl", nil, { -30, y, 140, 20 }, "AI 코치", function()
+	controls.coach = mk("ButtonControl", nil, { 70, y, 130, 20 }, "AI 코치", function()
 		main:ClosePopup()
 		local C = _G.PoBKoreanCoach
 		if C then C.OpenDashboard(true) end
 	end)
-	controls.other2 = mk("ButtonControl", nil, { 110, y, 100, 20 }, "다른 가이드", function() G.group = nil G.Scan() reopen() end)
-	controls.close = mk("ButtonControl", nil, { 220, y, 100, 20 }, "닫기", function() main:ClosePopup() end)
+	controls.other2 = mk("ButtonControl", nil, { 210, y, 130, 20 }, "다른 가이드", function() G.group = nil G.Scan() reopen() end)
+	controls.close = mk("ButtonControl", nil, { 350, y, 130, 20 }, "닫기", function() main:ClosePopup() end)
 	main:OpenPopup(W, y + 34, "가이드 · " .. g.name, controls, nil, nil, "close")
 end
 
