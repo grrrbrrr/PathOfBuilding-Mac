@@ -19,8 +19,12 @@ env:
 
 jobs:
   release:
-    runs-on: macos-15
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 120
+    strategy:
+      matrix:
+        # Apple Silicon runners; macos-14 has had more spare capacity.
+        os: [macos-14]
     steps:
       - name: Checkout (with submodules)
         uses: actions/checkout@v4

@@ -2,6 +2,7 @@ name: Build macOS (PoE2 Korean)
 
 on:
   push:
+    branches-ignore: [master]   # master builds come from the release workflow
   pull_request:
   workflow_dispatch:
 
