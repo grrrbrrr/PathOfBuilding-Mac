@@ -1,13 +1,11 @@
 name: Release macOS (PoE2 Korean)
 
+# Bump macos/ko/VERSION on master to publish a release tagged mac-v<VERSION>.
 on:
   push:
-    tags: ["mac-v*"]
+    branches: [master]
+    paths: ["macos/ko/VERSION"]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "Release tag (mac-vX.Y.Z)"
-        required: true
 
 permissions:
   contents: write
@@ -30,7 +28,7 @@ jobs:
           submodules: recursive
 
       - name: Resolve tag
-        run: echo "TAG=${{ github.event.inputs.tag || github.ref_name }}" >> $GITHUB_ENV
+        run: echo "TAG=mac-v$(tr -d '[:space:]' < macos/ko/VERSION)" >> $GITHUB_ENV
 
       - name: Cache vcpkg archives
         uses: actions/cache@v4
@@ -68,6 +66,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ env.TAG }} (PoE2 한국어)
           files: ${{ runner.temp }}/${{ env.DMG_NAME }}.dmg
           fail_on_unmatched_files: true
           body: |
