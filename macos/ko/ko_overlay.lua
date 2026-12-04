@@ -41,7 +41,7 @@ local t_concat, t_insert = table.concat, table.insert
 -- downloaded at startup into App Support, so translations follow game updates
 -- without reinstalling. The copy in the bundle is the fallback.
 local RAW_BASE = "https://raw.githubusercontent.com/grrrbrrr/PathOfBuilding-Mac/master/macos/ko/data/"
-local DATA_FILES = { "ko_names.lua", "ko_stats.lua", "ko_names_manual.lua", "ko_ui.lua", "ko_names_game.lua", "ko_stats_game.lua" }
+local DATA_FILES = { "ko_names.lua", "ko_stats.lua", "ko_names_manual.lua", "ko_ui.lua", "ko_names_game.lua", "ko_stats_game.lua", "ko_trade_stats.lua" }
 local downloadDir = userDir and (userDir .. "/ko_data/")
 
 local function loadTable(path)
@@ -375,6 +375,12 @@ local function startDictionaryDownload()
 		local f = io.open(downloadDir .. "ko_overlay.lua", "wb")
 		if f then f:write(response.body) f:close() end
 	end)
+	pcall(launch.DownloadPage, launch, "https://raw.githubusercontent.com/grrrbrrr/PathOfBuilding-Mac/master/macos/ko/ko_advisor.lua", function(response, errMsg)
+		if errMsg or type(response) ~= "table" or type(response.body) ~= "string" then return end
+		if not loadstring(response.body) or not s_find(response.body, "PoBKoreanAdvisor", 1, true) then return end
+		local f = io.open(downloadDir .. "ko_advisor.lua", "wb")
+		if f then f:write(response.body) f:close() end
+	end)
 	for _, name in ipairs(DATA_FILES) do
 		pcall(launch.DownloadPage, launch, RAW_BASE .. name, function(response, errMsg)
 			if errMsg or type(response) ~= "table" or type(response.body) ~= "string" then
@@ -393,8 +399,26 @@ local function startDictionaryDownload()
 	end
 end
 
+-- Item advisor (템 매니저): prefer the downloaded copy, fall back to bundled.
+local advisor
+do
+	local chunk = downloadDir and loadfile(downloadDir .. "ko_advisor.lua")
+	local ok, res = false, nil
+	if chunk then ok, res = pcall(chunk, dir) end
+	if not ok or type(res) ~= "table" then
+		chunk = loadfile(dir .. "ko_advisor.lua")
+		if chunk then ok, res = pcall(chunk, dir) end
+	end
+	if ok and type(res) == "table" then
+		advisor = res
+	else
+		ConLog("advisor not loaded: %s", tostring(res))
+	end
+end
+
 local function installLateHooks()
 	startDictionaryDownload()
+	if advisor and not advisor.installed then pcall(advisor.install) end
 	if not searchHookDone and type(string.matchOrPattern) == "function" then
 		searchHookDone = true
 		local orig = string.matchOrPattern
@@ -469,7 +493,7 @@ local origDrawStringWidth = DrawStringWidth
 
 if type(origDrawString) == "function" then
 	DrawString = function(left, top, align, height, font, text, ...)
-		if not classHooksDone or not searchHookDone or not downloadStarted then
+		if not classHooksDone or not searchHookDone or not downloadStarted or (advisor and not advisor.installed) then
 			installLateHooks()
 		end
 		if suppress == 0 then
