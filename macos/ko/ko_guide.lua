@@ -1278,10 +1278,13 @@ end
 
 local function newestFilterFile()
 	if not home then return nil end
-	local best
+	local best, own
 	for _, f in ipairs(listFiles(home .. "/Downloads/*.filter")) do
-		if not f.name:find("PoB_가이드_필터", 1, true) and (not best or (f.mod or 0) > (best.mod or 0)) then best = f end
+		if f.name:find("PoB_", 1, true) then own = f
+		elseif not best or (f.mod or 0) > (best.mod or 0) then best = f end
 	end
+	-- another filter if there is one (e.g. downloaded from the web), else PoB's own
+	best = best or own
 	return best and (home .. "/Downloads/" .. best.name)
 end
 
