@@ -307,8 +307,30 @@ function A.searchPrice(q, league, cb)
 	end)
 end
 
+-- League for trade searches: last downloaded character, the character
+-- picked in the Import tab, or the one remembered from an earlier session.
+local leagueFile = os.getenv("POB_MAC_USER_DIR") and (os.getenv("POB_MAC_USER_DIR") .. "/ko_league.txt")
 function A.currentLeague()
-	return A.lastChar and A.lastChar.league
+	local lg = A.lastChar and A.lastChar.league
+	if not lg then
+		local build = main and main.modes and main.modes.BUILD
+		local cs = build and build.importTab and build.importTab.controls and build.importTab.controls.charSelect
+		local e = cs and cs.list and cs.list[cs.selIndex or 0]
+		lg = e and e.char and e.char.league
+	end
+	if lg then
+		if lg ~= A.savedLeague and leagueFile then
+			local f = io.open(leagueFile, "w")
+			if f then f:write(lg) f:close() end
+			A.savedLeague = lg
+		end
+		return lg
+	end
+	if not A.savedLeague and leagueFile then
+		local f = io.open(leagueFile, "r")
+		if f then A.savedLeague = f:read("*l") f:close() end
+	end
+	return A.savedLeague
 end
 
 -- Normal/magic item: a guide base to keep, or a base worth selling to crafters
@@ -562,6 +584,7 @@ local function refresh()
 			return
 		end
 		A.lastChar = charData
+		pcall(A.currentLeague)
 		if charData.level and build.characterLevel ~= charData.level and build.characterLevelAutoMode == false then
 			-- keep PoB's level in sync so the coach notices level-ups
 			build.characterLevel = charData.level

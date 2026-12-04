@@ -503,7 +503,18 @@ function G.PriceTargets(build)
 	local league = A and A.currentLeague and A.currentLeague()
 	local stage = G.Stage(build)
 	if not A or not A.searchPrice then G.status = "시세 조회 기능을 못 찾았어요" return end
-	if not league then G.status = "'추천'에서 한 번 갱신하면 리그를 알아내서 시세를 볼 수 있어요" return end
+	if not league then
+		-- fetch the character once to learn the league, then price
+		if A.refresh and not G.waitingLeague then
+			G.waitingLeague = true
+			pcall(A.refresh)
+			G.status = "리그 확인하려고 캐릭터 불러오는 중... 잠시 후 '시세 확인'을 다시 누르세요"
+		else
+			G.status = "리그를 모르겠어요. '빌드 가져오기'에서 캐릭터를 한 번 고른 뒤 다시 누르세요"
+		end
+		G.waitingLeague = nil
+		return
+	end
 	local lvl = charLevel(build)
 	for _, e in ipairs(G.TargetsAt(build, stage, lvl)) do
 		local q = G.TargetQuery(e, lvl)
