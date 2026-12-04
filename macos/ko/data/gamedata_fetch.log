@@ -16,6 +16,8 @@ Exporting table "Data/Balance/Ascendancy"
 Loading from CDN: Folders/data/0D/balance.datc64.bundle.bin ...
 Exporting table "Data/Balance/Characters"
 Loading from CDN: Folders/data/7A/balance.datc64.bundle.bin ...
+Exporting table "Data/Balance/WorldAreas"
+Loading from CDN: Folders/data/B9/balance.datc64.bundle.bin ...
 Exporting table "Data/Balance/Korean/PassiveSkills"
 Loading from CDN: Folders/data/C5/balance.datc64.bundle.bin ...
 Exporting table "Data/Balance/Korean/BaseItemTypes"
@@ -27,6 +29,8 @@ Loading from CDN: Folders/data/91/balance.datc64.bundle.bin ...
 Exporting table "Data/Balance/Korean/Ascendancy"
 Loading from CDN: Folders/data/02/statdescriptions.bundle.bin ...
 Exporting table "Data/Balance/Korean/Characters"
+Exporting table "Data/Balance/Korean/WorldAreas"
+Loading from CDN: Folders/data/34/statdescriptions.bundle.bin ...
 
 
 pathofexile-dat rc=0
@@ -101,46 +105,48 @@ Node.js v22.23.5
 file Data/StatDescriptions/tincture_stat_descriptions.csd MISSING
 /home/runner/work/_temp/gamedata:
 total 28
-drwxr-xr-x 5 runner runner 4096 Dec  4 11:46 .
-drwxr-xr-x 5 runner runner 4096 Dec  4 11:46 ..
-drwxr-xr-x 5 runner runner 4096 Dec  4 11:46 _work
--rw-r--r-- 1 runner runner 3768 Dec  4 11:46 fetch.log
-drwxr-xr-x 2 runner runner 4096 Dec  4 11:46 files
--rw-r--r-- 1 runner runner    9 Dec  4 11:46 patch.txt
-drwxr-xr-x 4 runner runner 4096 Dec  4 11:45 tables
+drwxr-xr-x 5 runner runner 4096 Dec  4 12:59 .
+drwxr-xr-x 5 runner runner 4096 Dec  4 12:59 ..
+drwxr-xr-x 5 runner runner 4096 Dec  4 12:59 _work
+-rw-r--r-- 1 runner runner 3989 Dec  4 12:59 fetch.log
+drwxr-xr-x 2 runner runner 4096 Dec  4 12:59 files
+-rw-r--r-- 1 runner runner    9 Dec  4 12:59 patch.txt
+drwxr-xr-x 4 runner runner 4096 Dec  4 12:59 tables
 
 /home/runner/work/_temp/gamedata/files:
 total 42112
-drwxr-xr-x 2 runner runner     4096 Dec  4 11:46 .
-drwxr-xr-x 5 runner runner     4096 Dec  4 11:46 ..
--rw-r--r-- 1 runner runner   886114 Dec  4 11:46 Data@StatDescriptions@active_skill_gem_stat_descriptions.csd
--rw-r--r-- 1 runner runner   146102 Dec  4 11:46 Data@StatDescriptions@advanced_mod_stat_descriptions.csd
--rw-r--r-- 1 runner runner  5076102 Dec  4 11:46 Data@StatDescriptions@gem_stat_descriptions.csd
--rw-r--r-- 1 runner runner    95762 Dec  4 11:46 Data@StatDescriptions@meta_gem_stat_descriptions.csd
--rw-r--r-- 1 runner runner    66062 Dec  4 11:46 Data@StatDescriptions@passive_skill_aura_stat_descriptions.csd
--rw-r--r-- 1 runner runner   654102 Dec  4 11:46 Data@StatDescriptions@passive_skill_stat_descriptions.csd
--rw-r--r-- 1 runner runner  5750524 Dec  4 11:46 Data@StatDescriptions@skill_stat_descriptions.csd
--rw-r--r-- 1 runner runner 30407160 Dec  4 11:46 Data@StatDescriptions@stat_descriptions.csd
--rw-r--r-- 1 runner runner    13056 Dec  4 11:46 Data@StatDescriptions@utility_flask_buff_stat_descriptions.csd
+drwxr-xr-x 2 runner runner     4096 Dec  4 12:59 .
+drwxr-xr-x 5 runner runner     4096 Dec  4 12:59 ..
+-rw-r--r-- 1 runner runner   886114 Dec  4 12:59 Data@StatDescriptions@active_skill_gem_stat_descriptions.csd
+-rw-r--r-- 1 runner runner   146102 Dec  4 12:59 Data@StatDescriptions@advanced_mod_stat_descriptions.csd
+-rw-r--r-- 1 runner runner  5076102 Dec  4 12:59 Data@StatDescriptions@gem_stat_descriptions.csd
+-rw-r--r-- 1 runner runner    95762 Dec  4 12:59 Data@StatDescriptions@meta_gem_stat_descriptions.csd
+-rw-r--r-- 1 runner runner    66062 Dec  4 12:59 Data@StatDescriptions@passive_skill_aura_stat_descriptions.csd
+-rw-r--r-- 1 runner runner   654102 Dec  4 12:59 Data@StatDescriptions@passive_skill_stat_descriptions.csd
+-rw-r--r-- 1 runner runner  5750524 Dec  4 12:59 Data@StatDescriptions@skill_stat_descriptions.csd
+-rw-r--r-- 1 runner runner 30407160 Dec  4 12:59 Data@StatDescriptions@stat_descriptions.csd
+-rw-r--r-- 1 runner runner    13056 Dec  4 12:59 Data@StatDescriptions@utility_flask_buff_stat_descriptions.csd
 
 /home/runner/work/_temp/gamedata/tables/English:
-total 1940
-drwxr-xr-x 2 runner runner   4096 Dec  4 11:46 .
-drwxr-xr-x 4 runner runner   4096 Dec  4 11:45 ..
--rw-r--r-- 1 runner runner 109190 Dec  4 11:46 ActiveSkills.json
--rw-r--r-- 1 runner runner   2889 Dec  4 11:46 Ascendancy.json
--rw-r--r-- 1 runner runner 683917 Dec  4 11:45 BaseItemTypes.json
--rw-r--r-- 1 runner runner   1159 Dec  4 11:46 Characters.json
--rw-r--r-- 1 runner runner 894336 Dec  4 11:45 PassiveSkills.json
--rw-r--r-- 1 runner runner 276519 Dec  4 11:45 Words.json
+total 1980
+drwxr-xr-x 2 runner runner   4096 Dec  4 12:59 .
+drwxr-xr-x 4 runner runner   4096 Dec  4 12:59 ..
+-rw-r--r-- 1 runner runner 109190 Dec  4 12:59 ActiveSkills.json
+-rw-r--r-- 1 runner runner   2889 Dec  4 12:59 Ascendancy.json
+-rw-r--r-- 1 runner runner 683917 Dec  4 12:59 BaseItemTypes.json
+-rw-r--r-- 1 runner runner   1159 Dec  4 12:59 Characters.json
+-rw-r--r-- 1 runner runner 894336 Dec  4 12:59 PassiveSkills.json
+-rw-r--r-- 1 runner runner 276519 Dec  4 12:59 Words.json
+-rw-r--r-- 1 runner runner  38135 Dec  4 12:59 WorldAreas.json
 
 /home/runner/work/_temp/gamedata/tables/Korean:
-total 1964
-drwxr-xr-x 2 runner runner   4096 Dec  4 11:46 .
-drwxr-xr-x 4 runner runner   4096 Dec  4 11:45 ..
--rw-r--r-- 1 runner runner 109108 Dec  4 11:46 ActiveSkills.json
--rw-r--r-- 1 runner runner   2742 Dec  4 11:46 Ascendancy.json
--rw-r--r-- 1 runner runner 693849 Dec  4 11:46 BaseItemTypes.json
--rw-r--r-- 1 runner runner   1201 Dec  4 11:46 Characters.json
--rw-r--r-- 1 runner runner 900546 Dec  4 11:46 PassiveSkills.json
--rw-r--r-- 1 runner runner 284255 Dec  4 11:46 Words.json
+total 2004
+drwxr-xr-x 2 runner runner   4096 Dec  4 12:59 .
+drwxr-xr-x 4 runner runner   4096 Dec  4 12:59 ..
+-rw-r--r-- 1 runner runner 109108 Dec  4 12:59 ActiveSkills.json
+-rw-r--r-- 1 runner runner   2742 Dec  4 12:59 Ascendancy.json
+-rw-r--r-- 1 runner runner 693849 Dec  4 12:59 BaseItemTypes.json
+-rw-r--r-- 1 runner runner   1201 Dec  4 12:59 Characters.json
+-rw-r--r-- 1 runner runner 900546 Dec  4 12:59 PassiveSkills.json
+-rw-r--r-- 1 runner runner 284255 Dec  4 12:59 Words.json
+-rw-r--r-- 1 runner runner  38970 Dec  4 12:59 WorldAreas.json
