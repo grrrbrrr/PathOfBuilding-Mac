@@ -131,7 +131,14 @@ local function stageFrom(d, path)
 			seen[p.id] = true
 			local li = p.level_interval or { 1, 100 }
 			s.startLevel = m_min(s.startLevel, tonumber(li[1]) or 1)
-			t_insert(s.passives, { id = p.id, note = strip(p.additional_text) })
+			-- "Option: <rgb(r, g, b)>{Attribute} is recommended" -> which attribute
+			local attr
+			local r, g, b = tostring(p.additional_text or ""):match("Option:.-<rgb%((%d+),%s*(%d+),%s*(%d+)%)>{Attribute}")
+			if r then
+				r, g, b = tonumber(r), tonumber(g), tonumber(b)
+				attr = (r > g and r > b) and "힘" or (b > r and b >= g) and "지능" or (g > r and g > b) and "민첩" or nil
+			end
+			t_insert(s.passives, { id = p.id, note = strip(p.additional_text), attr = attr })
 		end
 	end
 	if #s.passives == 0 then s.startLevel = 1 end
@@ -252,6 +259,33 @@ function G.Steps(build)
 	local steps, missing = {}, 0
 	local n = 0
 	local points = availablePoints(build)
+	-- attributes whose requirement (gear, gems) is not met right now
+	local out = build.calcsTab and build.calcsTab.mainOutput or {}
+	local short = {}
+	-- requirement = max(what is equipped now, guide gear for this stage that
+	-- can be worn soon)
+	local guideReq, guideWhy = { str = 0, dex = 0, int = 0 }, {}
+	local lvlNow = charLevel(build)
+	for _, g in ipairs(G.GearAt(stage, lvlNow)) do
+		local b = build.data.itemBases[g.base]
+		local rq = b and b.req
+		if rq and (rq.level or 1) <= lvlNow + 5 then
+			for _, k in ipairs({ "str", "dex", "int" }) do
+				if (rq[k] or 0) > guideReq[k] then guideReq[k] = rq[k] guideWhy[k] = g.unique or g.base end
+			end
+		end
+	end
+	for _, a in ipairs({ { "Str", "힘", "str" }, { "Dex", "민첩", "dex" }, { "Int", "지능", "int" } }) do
+		local have = tonumber(out[a[1]]) or 0
+		local nowReq = tonumber(out["Req" .. a[1]]) or 0
+		local req = m_max(nowReq, guideReq[a[3]])
+		local gap = req - have
+		if gap > 0 then
+			t_insert(short, { name = a[2], gap = gap,
+				src = (guideReq[a[3]] > nowReq) and (T(guideWhy[a[3]]) .. " 요구 " .. req) or ("요구 " .. req) })
+		end
+	end
+	table.sort(short, function(x, y) return x.gap > y.gap end)
 	-- ascendancy nodes count only after the trials (an ascendancy is chosen)
 	local ascended = (tonumber(spec.curAscendClassId) or 0) > 0
 	for _, p in ipairs(stage.passives) do
@@ -260,7 +294,26 @@ function G.Steps(build)
 		if node then
 			local asc = node.ascendancyName ~= nil
 			if not asc and node.type ~= "ClassStart" and node.type ~= "AscendClassStart" then n = n + 1 end
-			t_insert(steps, { node = node, step = asc and nil or n, asc = asc, note = p.note, now = (asc and ascended) or (not asc and n <= points) })
+			local attr = p.attr
+			if not attr and node.isAttribute then
+				-- no choice given: the class's own attribute
+				local cls = spec.curClassName or ""
+				attr = ({ Sorceress = "지능", Witch = "지능", Druid = "지능", Warrior = "힘", Mercenary = "민첩", Ranger = "민첩", Huntress = "민첩", Monk = "민첩" })[cls] or "지능"
+			end
+			local why
+			if node.isAttribute or node.dn == "Attribute" then
+				why = p.attr and "가이드 추천" or "직업 주 능력치"
+				-- an unmet requirement comes first (each attribute node gives 5)
+				if short[1] and not node.alloc then
+					attr, why = short[1].name, s_format("%s %d 부족 · %s", short[1].name, short[1].gap, short[1].src)
+					short[1].gap = short[1].gap - 5
+					if short[1].gap <= 0 then table.remove(short, 1) end
+					table.sort(short, function(x, y) return x.gap > y.gap end)
+				end
+			else
+				attr = nil
+			end
+			t_insert(steps, { node = node, step = asc and nil or n, asc = asc, note = p.note, attr = attr, why = why, now = (asc and ascended) or (not asc and n <= points) })
 		else
 			missing = missing + 1
 		end
@@ -1234,10 +1287,10 @@ local function hookTree()
 				for _, s in ipairs(steps) do
 					if not s.node.alloc then
 						if s.now then
-							badge(s.node, s.asc and "전직" or tostring(s.step), 0.2, 1, 0.45, "^x33FF77")
+							badge(s.node, s.asc and "전직" or (tostring(s.step) .. (s.attr and (" " .. s.attr) or "")), 0.2, 1, 0.45, "^x33FF77")
 						elseif shownNext < 8 then
 							shownNext = shownNext + 1
-							badge(s.node, tostring(s.step), 0.6, 0.6, 0.6, "^xAAAAAA")
+							badge(s.node, tostring(s.step) .. (s.attr and (" " .. s.attr) or ""), 0.6, 0.6, 0.6, "^xAAAAAA")
 						end
 					end
 				end
@@ -1505,10 +1558,16 @@ local function panelLines(build)
 	local names = {}
 	for _, s in ipairs(steps) do
 		if not s.node.alloc and #names < 8 then
-			t_insert(names, (s.now and "^x33FF77" or "^xAAAAAA") .. (s.step and (s.step .. ".") or "전직 ") .. T(s.node.dn) .. "^7")
+			t_insert(names, (s.now and "^x33FF77" or "^xAAAAAA") .. (s.step and (s.step .. ".") or "전직 ") .. T(s.node.dn) .. (s.attr and ("(" .. s.attr .. ")") or "") .. "^7")
 		end
 	end
 	if #names > 0 then add(t_concat(names, "  ")) end
+	for _, st in ipairs(steps) do
+		if not st.node.alloc and st.attr then
+			add(s_format("^8능력치 노드는 찍을 때 고르는 거예요 → ^x33FF77%s^8 고르세요 (%s)", st.attr, st.why or ""))
+			break
+		end
+	end
 	local off = G.OffGuide(build)
 	if #off > 0 then
 		local on = {}
