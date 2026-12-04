@@ -663,7 +663,7 @@ function G.BuildFilter(build)
 	add("\tSetFontSize 40\n\tSetBorderColor 230 200 60\n\tMinimapIcon 2 Yellow Diamond")
 	add("")
 	add("# [가치 B] 경로석·서판·주얼 — 엔드게임 재료")
-	add('Show\n\tClass == "Waystones" "Tablet" "Jewels" "Relics"\n\tSetFontSize 40\n\tSetBorderColor 230 200 60\n\tMinimapIcon 2 Yellow Square')
+	add('Show\n\tClass "Waystone" "Tablet" "Jewel" "Relic"\n\tSetFontSize 40\n\tSetBorderColor 230 200 60\n\tMinimapIcon 2 Yellow Square')
 	add("")
 	local uniques, rares = {}, {}
 	for _, g in ipairs(G.GearAt(stage, lvl)) do if g.unique then t_insert(uniques, q(g.base)) end end
@@ -706,6 +706,25 @@ function G.BuildFilter(build)
 			add("Show\n\tBaseType == " .. t_concat(aiBases, " ") .. "\n\tRarity Magic Rare Unique\n\tSetFontSize 42\n\tSetBorderColor 0 200 160\n\tMinimapIcon 1 Cyan Circle")
 			add("")
 		end
+	end
+	-- [지금 필요] rares of the current stage's bases come before the future ones
+	do
+		local seenR = {}
+		for _, e in ipairs(G.TargetsAt(build, stage, lvl)) do
+			if not seenR[e.base] then seenR[e.base] = true t_insert(rares, q(e.base)) end
+		end
+	end
+	if #rares > 0 then
+		sec("지금 필요 · 가이드 베이스 레어, 업그레이드 후보 (초록 테두리)", "^x33FF77", rares)
+		local cb = {}
+		local seenB = {}
+		for _, e in ipairs(G.TargetsAt(build, stage, lvl)) do
+			if not seenB[e.base] then seenB[e.base] = true t_insert(cb, s_format("%s ilvl %d+", T(e.base), neededIlvl(e))) end
+		end
+		sec("제작 베이스 · 흰색·파란색 (파랑 테두리)", "^x70C0FF", cb)
+		add("# [지금 필요] 가이드 현재 단계 베이스 레어 (업그레이드 후보)")
+		add("Show\n\tRarity Rare\n\tBaseType == " .. t_concat(rares, " ") .. "\n\tSetFontSize 44\n\tSetBorderColor 51 255 119\n\tPlayAlertSound 1 200\n\tMinimapIcon 1 Green Diamond")
+		add("")
 	end
 	-- future stages of the guide
 	local futU, futB, seenF = {}, {}, {}
@@ -753,27 +772,52 @@ function G.BuildFilter(build)
 	for _, g in ipairs(GEMS) do t_insert(gems, q(g)) end
 	add("Show\n\tBaseType == " .. t_concat(gems, " ") .. "\n\tSetFontSize 42\n\tSetBorderColor 30 200 200\n\tPlayAlertSound 6 200\n\tMinimapIcon 1 Cyan Triangle")
 	add("")
+	local seenC = {}
 	for _, e in ipairs(G.TargetsAt(build, stage, lvl)) do
-		t_insert(rares, q(e.base))
+		if seenC[e.base] or tooHigh(e, lvl) then goto nextCraft end
+		seenC[e.base] = true
 		add(s_format("# %s 제작 베이스 (아이템 레벨 %d 이상)", T(e.slot), neededIlvl(e)))
 		add(s_format("Show\n\tBaseType == %s\n\tRarity Normal Magic\n\tItemLevel >= %d\n\tSetFontSize 38\n\tSetBorderColor 112 192 255", q(e.base), neededIlvl(e)))
 		add("")
-	end
-	if #rares > 0 then
-		sec("지금 필요 · 가이드 베이스 레어, 업그레이드 후보 (초록 테두리)", "^x33FF77", rares)
-		local cb = {}
-		local seenB = {}
-		for _, e in ipairs(G.TargetsAt(build, stage, lvl)) do
-			if not seenB[e.base] then seenB[e.base] = true t_insert(cb, s_format("%s ilvl %d+", T(e.base), neededIlvl(e))) end
-		end
-		sec("제작 베이스 · 흰색·파란색 (파랑 테두리)", "^x70C0FF", cb)
-		add("# [지금 필요] 가이드 현재 단계 베이스 레어 (업그레이드 후보)")
-		add("Show\n\tRarity Rare\n\tBaseType == " .. t_concat(rares, " ") .. "\n\tSetFontSize 44\n\tSetBorderColor 51 255 119\n\tPlayAlertSound 1 200\n\tMinimapIcon 1 Green Diamond")
-		add("")
+		::nextCraft::
 	end
 	add("# 나머지 — 캠페인 중에는 모두 보이게")
 	add("Show")
-	return t_concat(L, "\n") .. "\n"
+	-- drop names the game does not know (the website rejects the whole filter)
+	local K = _G.PoBKorean
+	local dropped = {}
+	local function known(n)
+		if build.data.itemBases[n] then return true end
+		return K and K.translate and K.translate(n) ~= n
+	end
+	local out = {}
+	for _, line in ipairs(L) do
+		local lead = line:match("^(\tBaseType == )")
+		if lead then
+			local keep = {}
+			for n in line:gmatch('"([^"]+)"') do
+				if known(n) then t_insert(keep, q(n)) else t_insert(dropped, n) end
+			end
+			-- dedupe
+			local seenK, uniq = {}, {}
+			for _, k in ipairs(keep) do if not seenK[k] then seenK[k] = true t_insert(uniq, k) end end
+			line = #uniq > 0 and (lead .. t_concat(uniq, " ")) or "\tBaseType == \"__none__\""
+		end
+		for sub in (line .. "\n"):gmatch("([^\n]*)\n") do t_insert(out, sub) end
+	end
+	-- blocks whose BaseType list became empty are removed
+	local final, i = {}, 1
+	while i <= #out do
+		if out[i] == "Show" and out[i + 1] and out[i + 1]:find("__none__", 1, true) then
+			i = i + 1
+			while out[i] and out[i] ~= "" do i = i + 1 end
+		else
+			t_insert(final, out[i])
+			i = i + 1
+		end
+	end
+	G.filterDropped = dropped
+	return t_concat(final, "\n") .. "\n"
 end
 
 G.autoFilter = true
