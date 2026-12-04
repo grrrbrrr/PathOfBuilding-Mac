@@ -839,7 +839,9 @@ function G.CriticalItems(build)
 	for _, e in ipairs(G.TargetsAt(build, stage, lvl)) do
 		local _, cls = baseInfo(build, e.base)
 		t_insert(out, { name = e.base .. " (레어)", class = cls, base = e.base, rarity = "Rare", ilvl = lvl, why = T(e.slot) .. " 업그레이드", level = "critical" })
-		t_insert(out, { name = e.base .. " (흰색)", class = cls, base = e.base, rarity = "Normal", ilvl = m_max(lvl, neededIlvl(e)), why = T(e.slot) .. " 제작 베이스", level = "useful" })
+		if not tooHigh(e, lvl) then
+			t_insert(out, { name = e.base .. " (흰색)", class = cls, base = e.base, rarity = "Normal", ilvl = m_max(lvl, neededIlvl(e)), why = T(e.slot) .. " 제작 베이스", level = "useful" })
+		end
 	end
 	for _, g in ipairs(G.GearAt(stage, lvl)) do
 		if g.unique then
@@ -880,6 +882,7 @@ function G.BuildFilter(build)
 	end
 	add(s_format("# PoB 한국어판 가이드 필터 — %s / %s / Lv%d / %s", G.group.name, stage.label, lvl, os.date("%Y-%m-%d %H:%M")))
 	add("# 가이드 기준으로 PoB가 만든 레벨링 필터. 레벨업·단계가 바뀌면 PoB에서 다시 만들어 붙여넣으세요.")
+	add("# 흰색 장비는 가이드 베이스만, 못 쓰는 무기는 숨겨요.")
 	add("# 색 구분 (내 캐릭터용 3단계)")
 	add("#   밝은 초록 = 지금 필요 (가이드 현재 단계)")
 	add("#   청록      = 중간 지점 (AI 코치가 가이드까지 가는 길에 쓰라는 템)")
@@ -1020,7 +1023,35 @@ function G.BuildFilter(build)
 		add("")
 		::nextCraft::
 	end
-	add("# 나머지 — 캠페인 중에는 모두 보이게")
+	-- hide what this character does not need: white gear that is not a guide
+	-- base, and normal/magic weapons of classes it cannot use
+	local USE = {
+		Sorceress = { "Wand", "Stave", "Sceptre", "Foci", "Shield" }, Witch = { "Wand", "Stave", "Sceptre", "Foci", "Shield" },
+		Druid = { "Talisman", "Stave", "Sceptre", "Foci", "Shield" }, Warrior = { "Mace", "Shield", "Sceptre" },
+		Mercenary = { "Crossbow", "Shield", "Buckler" }, Ranger = { "Bow", "Quiver", "Spear", "Buckler" },
+		Huntress = { "Spear", "Buckler", "Bow", "Quiver" }, Monk = { "Quarterstaves", "Buckler" },
+	}
+	local WEAPONS = { "Mace", "Axe", "Sword", "Bow", "Crossbow", "Spear", "Claw", "Dagger", "Flail", "Quarterstaves", "Talisman", "Wand", "Stave", "Sceptre", "Foci", "Buckler", "Quiver" }
+	local cls = build.spec and build.spec.curClassName
+	local can = USE[cls or ""]
+	if can then
+		local hide = {}
+		for _, w in ipairs(WEAPONS) do
+			local ok = false
+			for _, c in ipairs(can) do if c == w or (w == "Bow" and c == "Crossbow") then ok = ok or c == w end end
+			if not ok then t_insert(hide, q(w)) end
+		end
+		-- "Bow" would also catch "Crossbows"; keep it only when both are unusable
+		if #hide > 0 then
+			add(s_format("# 숨김: %s가 못 쓰는 무기 (흰색·파란색)", T(cls)))
+			add("Hide\n\tRarity Normal Magic\n\tClass " .. t_concat(hide, " "))
+			add("")
+		end
+	end
+	add("# 숨김: 가이드 베이스가 아닌 흰색 장비")
+	add('Hide\n\tRarity Normal\n\tClass "Body Armour" "Helmet" "Glove" "Boot" "Shield" "Belt" "Ring" "Amulet" "Buckler" "Foci" "Quiver"')
+	add("")
+	add("# 나머지 — 보이게 (파란색·노란색 등)")
 	add("Show")
 	-- drop names the game does not know (the website rejects the whole filter)
 	local K = _G.PoBKorean
