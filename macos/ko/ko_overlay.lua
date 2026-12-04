@@ -367,6 +367,14 @@ local function startDictionaryDownload()
 	end
 	downloadStarted = true
 	if MakeDir then pcall(MakeDir, downloadDir) end
+	-- The overlay itself is refreshed too; mac_entry.lua prefers this copy
+	-- next launch and falls back to the bundled one if it fails to load.
+	pcall(launch.DownloadPage, launch, RAW_BASE .. "../ko_overlay.lua", function(response, errMsg)
+		if errMsg or type(response) ~= "table" or type(response.body) ~= "string" then return end
+		if not loadstring(response.body) or not s_find(response.body, "PoBKorean", 1, true) then return end
+		local f = io.open(downloadDir .. "ko_overlay.lua", "wb")
+		if f then f:write(response.body) f:close() end
+	end)
 	for _, name in ipairs(DATA_FILES) do
 		pcall(launch.DownloadPage, launch, RAW_BASE .. name, function(response, errMsg)
 			if errMsg or type(response) ~= "table" or type(response.body) ~= "string" then

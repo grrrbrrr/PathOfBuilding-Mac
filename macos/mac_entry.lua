@@ -323,17 +323,33 @@ end
 -- Contents/Resources/ko, outside PoB's src tree, so PoB updates never touch
 -- it. See macos/ko/ko_overlay.lua.
 do
+    -- Prefer the overlay downloaded at the previous launch (keeps the
+    -- overlay code current without a new DMG); fall back to the bundled one.
     local base = os.getenv("SG_BASE_PATH")
+    local userDir = os.getenv("POB_MAC_USER_DIR")
     if base then
         local koDir = base .. "/ko/"
-        local chunk, err = loadfile(koDir .. "ko_overlay.lua")
-        if chunk then
-            local ok, runErr = pcall(chunk, koDir)
-            if not ok then
-                ConPrintf("Korean overlay failed: %s", tostring(runErr))
+        local loaded = false
+        if userDir then
+            local chunk = loadfile(userDir .. "/ko_data/ko_overlay.lua")
+            if chunk then
+                local ok, runErr = pcall(chunk, koDir)
+                loaded = ok and _G.PoBKorean ~= nil
+                if not ok then
+                    ConPrintf("Downloaded Korean overlay failed, using bundled: %s", tostring(runErr))
+                end
             end
-        else
-            ConPrintf("Korean overlay not found: %s", tostring(err))
+        end
+        if not loaded then
+            local chunk, err = loadfile(koDir .. "ko_overlay.lua")
+            if chunk then
+                local ok, runErr = pcall(chunk, koDir)
+                if not ok then
+                    ConPrintf("Korean overlay failed: %s", tostring(runErr))
+                end
+            else
+                ConPrintf("Korean overlay not found: %s", tostring(err))
+            end
         end
     end
 end
