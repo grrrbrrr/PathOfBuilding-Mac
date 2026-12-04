@@ -448,6 +448,188 @@ function G.TargetsAt(build, stage, lvl)
 	return out
 end
 
+local function fmtNum(n)
+	if not n then return "?" end
+	return (n == m_floor(n)) and tostring(m_floor(n)) or tostring(n)
+end
+
+-- ---------------------------------------------------------------- needs
+-- What the character lacks right now (from PoB's calculation), and where to
+-- fill it: which gear slot can roll it at this level, which guide passive
+-- gives it, which gem to hold back. Slot targets are then ordered by this.
+local NEED_MOD = {
+	Fire = "#% to fire resistance", Cold = "#% to cold resistance", Lightning = "#% to lightning resistance",
+	Chaos = "#% to chaos resistance", Spirit = "# to spirit", Life = "# to maximum life",
+	Str = "# to strength", Dex = "# to dexterity", Int = "# to intelligence",
+}
+local NEED_KO = { Fire = "화염 저항", Cold = "냉기 저항", Lightning = "번개 저항", Chaos = "카오스 저항",
+	Spirit = "정신력", Life = "생명력", Str = "힘", Dex = "민첩", Int = "지능" }
+local NEED_WORD = { Fire = "fire resistance", Cold = "cold resistance", Lightning = "lightning resistance",
+	Chaos = "chaos resistance", Spirit = "spirit", Life = "maximum life", Str = "strength", Dex = "dexterity", Int = "intelligence" }
+
+function G.Needs(build)
+	local out = build.calcsTab and build.calcsTab.mainOutput
+	if not out then return {} end
+	local lvl = charLevel(build)
+	local needs = {}
+	for _, e in ipairs({ "Fire", "Cold", "Lightning" }) do
+		local miss = tonumber(out["Missing" .. e .. "Resist"]) or 0
+		if miss > 0 then t_insert(needs, { key = e, amount = miss, text = s_format("%s %d%% 부족 (현재 %d%%)", NEED_KO[e], miss, tonumber(out[e .. "Resist"]) or 0) }) end
+	end
+	if lvl >= 40 and (tonumber(out.ChaosResist) or 0) < 0 then
+		t_insert(needs, { key = "Chaos", amount = -out.ChaosResist, text = s_format("카오스 저항 %d%% (0 이상 권장)", out.ChaosResist) })
+	end
+	if (tonumber(out.SpiritUnreserved) or 0) < 0 then
+		t_insert(needs, { key = "Spirit", amount = -out.SpiritUnreserved, text = s_format("정신력 %d 부족 (예약 스킬을 다 못 켜요)", -out.SpiritUnreserved) })
+	end
+	for _, a in ipairs({ "Str", "Dex", "Int" }) do
+		local req, have = tonumber(out["Req" .. a]) or 0, tonumber(out[a]) or 0
+		if req > have then t_insert(needs, { key = a, amount = req - have, text = s_format("%s %d 부족 (요구 %d, 현재 %d)", NEED_KO[a], req - have, req, have) }) end
+	end
+	local lifeBench = 40 + lvl * 11
+	if (tonumber(out.Life) or 0) < lifeBench * 0.8 then
+		t_insert(needs, { key = "Life", amount = lifeBench - (out.Life or 0), text = s_format("생명력 낮음 (%d, 이 레벨 기준 %d 정도 권장)", out.Life or 0, lifeBench) })
+	end
+	table.sort(needs, function(a, b) return (a.key == "Spirit" and 0 or 1) < (b.key == "Spirit" and 0 or 1) end)
+	return needs
+end
+
+-- the item equipped in a slot and the value of a stat line on it
+local function equippedItem(build, slotName)
+	local it = build.itemsTab
+	local slot = it and it.slots and it.slots[slotName]
+	return slot and slot.selItemId and slot.selItemId ~= 0 and it.items[slot.selItemId] or nil
+end
+
+local function statOn(item, statText)
+	if not item then return nil end
+	local key = normLine(statText:gsub("^Pseudo%s+", ""))
+	local wants = GROUPS[key] or { key }
+	local total, found = 0, false
+	for _, list in ipairs({ item.explicitModLines or {}, item.implicitModLines or {}, item.enchantModLines or {}, item.runeModLines or {} }) do
+		for _, ml in ipairs(list) do
+			local nl = normLine(ml.line or "")
+			for _, w in ipairs(wants) do
+				if nl == w then
+					local v = tonumber((ml.line or ""):match("([%d%.]+)"))
+					if v then
+						found = true
+						if GROUPS[key] then total = total + v else total = m_max(total, v) end
+					end
+				end
+			end
+		end
+	end
+	return found and total or nil
+end
+
+-- needs -> { need, slots = { {slot, base, lo, hi} }, node = guide step, gemHint }
+function G.NeedPlan(build)
+	local stage = G.Stage(build)
+	local data = build.data
+	local mods = data and data.itemMods and data.itemMods.Item
+	local lvl = charLevel(build)
+	local plan = {}
+	if not stage or not mods then return plan end
+	local gear = G.GearAt(stage, lvl)
+	local steps = G.Steps(build)
+	for _, nd in ipairs(G.Needs(build)) do
+		local entry = { need = nd, slots = {} }
+		local want = NEED_MOD[nd.key]
+		for _, g in ipairs(gear) do
+			local base = data.itemBases[g.base]
+			if base and not g.unique and not g.slot:find("Flask") and not g.slot:find("Charm") then
+				local best
+				for _, mod in pairs(mods) do
+					if type(mod[1]) == "string" and not mod[2] and (mod.level or 1) <= lvl and normLine(mod[1]) == want and baseWeight(mod, base.tags or {}) > 0 then
+						if not best or (mod.level or 1) > best.level then
+							local lo, hi = rangeOf(mod[1])
+							best = { level = mod.level or 1, lo = lo, hi = hi }
+						end
+					end
+				end
+				if best then t_insert(entry.slots, { slot = g.slot, base = g.base, lo = best.lo, hi = best.hi }) end
+			end
+		end
+		table.sort(entry.slots, function(a, b) return (a.hi or 0) > (b.hi or 0) end)
+		-- the next guide passive that gives it
+		local word = NEED_WORD[nd.key]
+		for _, st in ipairs(steps) do
+			if not st.node.alloc then
+				for _, line in ipairs(st.node.sd or {}) do
+					if line:lower():find(word, 1, true) then entry.node = st break end
+				end
+				if entry.node then break end
+			end
+		end
+		if nd.key == "Spirit" then
+			entry.gemHint = "정신력 예약 스킬(지속 소환수 등)은 정신력이 생길 때까지 하나씩만 켜세요"
+		end
+		t_insert(plan, entry)
+	end
+	-- Split each shortfall over the slots: what the equipped item there
+	-- already gives counts first, then each slot takes up to its best roll,
+	-- spreading so one slot carries at most three of the needs (suffix slots).
+	local load = {}
+	G.slotNeeds = {}
+	table.sort(plan, function(a, b) return a.need.amount > b.need.amount end)
+	for _, e in ipairs(plan) do
+		local remaining = e.need.amount
+		local cands = {}
+		for _, sl in ipairs(e.slots) do t_insert(cands, sl) end
+		table.sort(cands, function(x, y)
+			local lx, ly = load[x.slot] or 0, load[y.slot] or 0
+			if lx ~= ly then return lx < ly end
+			return (x.hi or 0) > (y.hi or 0)
+		end)
+		local pick = {}
+		for _, sl in ipairs(cands) do
+			if remaining <= 0 then break end
+			if (load[sl.slot] or 0) < 3 then
+				local have = statOn(equippedItem(build, sl.slot), NEED_MOD[e.need.key]) or 0
+				local give = m_min(remaining, sl.hi or 0)
+				-- an upgrade must beat what is already on that slot
+				local target = m_min((have or 0) + give, sl.hi or 0)
+				local gain = target - (have or 0)
+				if gain > 0 then
+					remaining = remaining - gain
+					load[sl.slot] = (load[sl.slot] or 0) + 1
+					t_insert(pick, { slot = sl.slot, base = sl.base, lo = sl.lo, hi = sl.hi, want = target, have = have or 0 })
+					G.slotNeeds[sl.slot] = G.slotNeeds[sl.slot] or {}
+					t_insert(G.slotNeeds[sl.slot], s_format("%s %s+", NEED_KO[e.need.key], fmtNum(math.ceil(target))))
+				end
+			end
+		end
+		e.allSlots = e.slots
+		e.slots = pick
+		e.left = remaining > 0 and remaining or 0
+	end
+	return plan
+end
+
+local function needLines(build, add, compact)
+	local plan = G.NeedPlan(build)
+	if #plan == 0 then
+		add("^x33FF77지금 상태: 부족한 것 없음 ^8(저항·정신력·능력치·생명력 기준)")
+		return
+	end
+	add("^xFF9050지금 상태에서 부족한 것 ^8— 이걸 먼저 메우는 쪽으로 템·노드·젬을 고르세요")
+	for i, e in ipairs(plan) do
+		if compact and i > 3 then break end
+		local where = {}
+		for _, sl in ipairs(e.slots) do
+			t_insert(where, s_format("%s %s+%s", T(sl.slot), fmtNum(math.ceil(sl.want)), sl.have > 0 and s_format("(지금 %s)", fmtNum(sl.have)) or ""))
+		end
+		local extra = {}
+		if #where > 0 then t_insert(extra, "템: " .. t_concat(where, ", ")) end
+		if e.left and e.left > 0 then t_insert(extra, s_format("^xFF5050템으로 %s 더 모자람^8(다음 등급·패시브·레벨업으로)", fmtNum(math.ceil(e.left)))) end
+		if e.node then t_insert(extra, s_format("패시브: %s번 %s", tostring(e.node.step or "전직"), T(e.node.node.dn))) end
+		if e.gemHint then t_insert(extra, e.gemHint) end
+		add(s_format("  ^xFF9050· ^7%s  ^8%s", e.need.text, t_concat(extra, " · ")))
+	end
+end
+G.NeedLines = needLines
+
 -- Item level a base needs so the target tiers can roll on it
 local function neededIlvl(e)
 	local n = 1
@@ -1212,6 +1394,15 @@ function G.ContextText(build)
 		t_insert(gear, s_format("%s: %s%s [%s]", g.slot, g.unique and (g.unique .. " / ") or "", g.base, t_concat(g.priority, "; ")))
 	end
 	t_insert(out, "Guide gear: " .. t_concat(gear, " || "))
+	local nl = {}
+	for _, e in ipairs(G.NeedPlan(build)) do
+		local sl = {}
+		for j, x in ipairs(e.slots) do if j <= 3 then t_insert(sl, x.slot) end end
+		t_insert(nl, e.need.key .. " short by " .. tostring(m_floor(e.need.amount)) .. (#sl > 0 and (" (can roll on: " .. t_concat(sl, ", ") .. ")") or ""))
+	end
+	if #nl > 0 then
+		t_insert(out, "CURRENT DEFICITS (from PoB calc): " .. t_concat(nl, "; ") .. ". 추천은 부위·노드·젬을 따로 보지 말고, 이 부족분을 서로 겹치지 않게 나눠 메우는 조합으로 제시하라 (예: 반지는 화염, 허리띠는 냉기, 다음 노드로 힘).")
+	end
 	t_insert(out, "가이드 파일의 패시브 순서·스킬·장비가 기준이다. 이걸 그대로 반복하지 말고, 현재 캐릭터와의 차이, 지금 살 것/모을 것/파밍을 구체적으로 조언하라.")
 	return t_concat(out, "\n")
 end
@@ -1224,11 +1415,6 @@ local function chip(name, gem)
 	return (gemColor[c] or "^7") .. T(name) .. "^7"
 end
 
-local function fmtNum(n)
-	if not n then return "?" end
-	return (n == m_floor(n)) and tostring(m_floor(n)) or tostring(n)
-end
-
 local function targetLines(build)
 	local L = {}
 	local function add(s) t_insert(L, s) end
@@ -1236,6 +1422,8 @@ local function targetLines(build)
 	if not stage then return L end
 	local lvl = charLevel(build)
 	local targets = G.TargetsAt(build, stage, lvl)
+	needLines(build, add, false)
+	add("")
 	add(s_format("^xFFD700레벨 %d 기준 목표 ^8(이 수치 이상이면 좋은 템 · ▸ 다음 등급은 그 지역 레벨부터)", lvl))
 	local bases, seenB = {}, {}
 	for _, e in ipairs(targets) do
@@ -1254,13 +1442,26 @@ local function targetLines(build)
 	for _, e in ipairs(targets) do
 		local decision, steps = G.Decision(e)
 		local baseNote = tooHigh(e, lvl) and s_format("^xFF9050(베이스 Lv%d — 지금은 아무 %s나)", e.baseLevel, T(e.slot):gsub("%s*%d+$", "")) or s_format("^8(베이스 Lv%d)", e.baseLevel)
+		local eq = equippedItem(build, e.slot)
+		local fill = G.slotNeeds and G.slotNeeds[e.slot]
 		add(s_format("^xFFD700%s ^7%s %s  %s", T(e.slot), T(e.base), baseNote, decision or "^8['시세 확인'을 누르면 살지/만들지 알려줘요]"))
+		add(s_format("   ^8장착 중: ^7%s%s", eq and T(eq.title or eq.name or eq.baseName or "?") or "^8없음",
+			fill and ("   ^xFF9050이 부위로 메울 것: " .. t_concat(fill, ", ")) or ""))
 		for _, st in ipairs(e.stats) do
 			local name = T(st.text):gsub("%s*[%+%-]?#%%?", ""):gsub("^%s+", "")
 			if st.any then name = name .. " ^8(아무 하나)" end
-			local cur = st.best and s_format("^x33FF77≥ %s ^8(지금 최고 %s–%s)", fmtNum(st.best.lo), fmtNum(st.best.lo), fmtNum(st.best.hi)) or "^8아직 안 나옴"
+			local cur = st.best and s_format("^7≥ %s ^8(지금 최고 %s–%s)", fmtNum(st.best.lo), fmtNum(st.best.lo), fmtNum(st.best.hi)) or "^8아직 안 나옴"
 			local nx = st.nextT and s_format("  ^8▸ Lv%d부터 %s–%s", st.nextT.level, fmtNum(st.nextT.lo), fmtNum(st.nextT.hi)) or ""
-			add(s_format("   ^7%s  %s%s", name, cur, nx))
+			local have = statOn(equippedItem(build, e.slot), st.text)
+			local mark
+			if have and st.best and have >= st.best.lo then
+				mark = s_format("^x33FF77✓ 달성 (지금 %s)", fmtNum(have))
+			elseif have then
+				mark = s_format("^xFF9050△ 지금 %s — %s 이상짜리 찾기", fmtNum(have), st.best and fmtNum(st.best.lo) or "?")
+			else
+				mark = st.best and "^x888888✗ 없음" or ""
+			end
+			add(s_format("   %s%s  %s  %s%s", (have and st.best and have >= st.best.lo) and "^x33FF77" or "^7", name, mark, cur, nx))
 		end
 		local decision, steps = G.Decision(e)
 		if decision and not decision:find("지금 사세요", 1, true) then add("   ^8만들기: ^7" .. steps) end
@@ -1268,6 +1469,7 @@ local function targetLines(build)
 	return L
 end
 
+G._targetLines = function(b) return targetLines(b) end
 local function panelLines(build)
 	if G.view == "target" then return targetLines(build) end
 	local L = {}
@@ -1285,6 +1487,7 @@ local function panelLines(build)
 		if s.node.alloc then done = done + 1 elseif s.now then nowCount = nowCount + 1 end
 	end
 	add(s_format("^xFFD700레벨 %d ^7· 패시브 포인트 %d · 가이드 %d/%d 단계 찍음", lvl, availablePoints(build), done, #steps))
+	pcall(needLines, build, add, true)
 	local cfg = build.configTab and build.configTab.input
 	local pen = cfg and cfg.resistancePenalty
 	if lvl < 65 and (pen == nil or pen == -60) then
