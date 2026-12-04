@@ -444,7 +444,16 @@ local function rangeOf(line)
 	return n, n
 end
 
+G._targetsCache = {}
 function G.TargetsAt(build, stage, lvl)
+	local ck = tostring(stage and stage.path) .. "|" .. tostring(lvl)
+	if G._targetsCache[ck] then return G._targetsCache[ck] end
+	local res = G._TargetsAtRaw(build, stage, lvl)
+	if stage and build and build.data and build.data.itemMods then G._targetsCache[ck] = res end
+	return res
+end
+
+function G._TargetsAtRaw(build, stage, lvl)
 	local out = {}
 	local data = build and build.data
 	local mods = data and data.itemMods and data.itemMods.Item
@@ -521,6 +530,18 @@ local NEED_WORD = { Fire = "fire resistance", Cold = "cold resistance", Lightnin
 	Chaos = "chaos resistance", Spirit = "spirit", Life = "maximum life", Str = "strength", Dex = "dexterity", Int = "intelligence" }
 
 function G.Needs(build)
+	-- recomputed at most every 2 seconds (the result follows PoB's calc)
+	local key = "G.Needs"
+	G._memo = G._memo or {}
+	local m = G._memo[key]
+	local rev = tostring(build and build.outputRevision) .. "|" .. tostring(charLevel(build))
+	if m and m.rev == rev and os.clock() - m.t < 2 then return m.v end
+	local v = G._NeedsRaw(build)
+	G._memo[key] = { v = v, t = os.clock(), rev = rev }
+	return v
+end
+
+function G._NeedsRaw(build)
 	local out = build.calcsTab and build.calcsTab.mainOutput
 	if not out then return {} end
 	local lvl = charLevel(build)
@@ -582,6 +603,18 @@ end
 
 -- needs -> { need, slots = { {slot, base, lo, hi} }, node = guide step, gemHint }
 function G.NeedPlan(build)
+	-- recomputed at most every 2 seconds (the result follows PoB's calc)
+	local key = "G.NeedPlan"
+	G._memo = G._memo or {}
+	local m = G._memo[key]
+	local rev = tostring(build and build.outputRevision) .. "|" .. tostring(charLevel(build))
+	if m and m.rev == rev and os.clock() - m.t < 2 then return m.v end
+	local v = G._NeedPlanRaw(build)
+	G._memo[key] = { v = v, t = os.clock(), rev = rev }
+	return v
+end
+
+function G._NeedPlanRaw(build)
 	local stage = G.Stage(build)
 	local data = build.data
 	local mods = data and data.itemMods and data.itemMods.Item
@@ -667,6 +700,18 @@ end
 -- Per slot: how many of the target stats the equipped item reaches, what is
 -- still missing, and the next goal (the next tier that unlocks).
 function G.SlotStatus(build)
+	-- recomputed at most every 2 seconds (the result follows PoB's calc)
+	local key = "G.SlotStatus"
+	G._memo = G._memo or {}
+	local m = G._memo[key]
+	local rev = tostring(build and build.outputRevision) .. "|" .. tostring(charLevel(build))
+	if m and m.rev == rev and os.clock() - m.t < 2 then return m.v end
+	local v = G._SlotStatusRaw(build)
+	G._memo[key] = { v = v, t = os.clock(), rev = rev }
+	return v
+end
+
+function G._SlotStatusRaw(build)
 	local stage = G.Stage(build)
 	local lvl = charLevel(build)
 	local out = {}
@@ -2046,6 +2091,10 @@ local function writeStatus(extra)
 	t_insert(L, "coach " .. tostring(C and C.status))
 	t_insert(L, s_format("sync %s char %s : %s", G.SyncOn() and "on" or "off", tostring(G.SyncChar()), tostring(G.syncStatus)))
 	t_insert(L, "filterSig " .. tostring(G.filterSig))
+	if build then
+		local okT, todos = pcall(G.Todos, build)
+		if okT then for _, t in ipairs(todos) do t_insert(L, "  todo " .. t:gsub("%^x%x%x%x%x%x%x", ""):gsub("%^%d", "")) end end
+	end
 	t_insert(L, s_format("prices %s/%s", tostring(G.priceDone), tostring(G.priceTotal)))
 	for slot, p in pairs(G.prices or {}) do
 		local r = p.res
@@ -2086,6 +2135,8 @@ local REMOTE = {
 	status = function() end,
 	sync_char = function(b) G.SyncNow(b) end,
 	fix_res = function(b) G.FixResistPenalty(b) end,
+	todo_seen = function(b) G.MarkSeen(b) main:ClosePopup() G.OpenPopup() end,
+	tree_marks = function() G.showOnTree = not G.showOnTree end,
 	sync_on = function() G.SetSyncOn(true) end,
 	sync_off = function() G.SetSyncOn(false) end,
 }
@@ -2131,7 +2182,7 @@ function G.Tick()
 		end
 	end
 	if os.clock() > (G.nextTodo or 0) then
-		G.nextTodo = os.clock() + 5
+		G.nextTodo = os.clock() + 15
 		local b = currentBuild()
 		if b then pcall(G.Todos, b) end
 	end
