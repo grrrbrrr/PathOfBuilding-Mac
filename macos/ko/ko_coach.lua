@@ -213,7 +213,9 @@ local SYSTEM = [[너는 Path of Exile 2 전문 육성 코치다. 사용자는 �
  "farming": {"where": "", "target": "", "setup": "", "waystone": "", "atlas": "", "tablets": ""},
  "money": ["수익 루트: 예상 수익"]
 }
-passives.next 는 지금 바로 찍을 순서대로 최대 15개, 이미 찍은 노드는 제외한다.]]
+passives.next 는 지금 바로 찍을 순서대로 최대 15개, 이미 찍은 노드는 제외한다.
+[GUIDE FILE] 정보가 있으면 패시브 순서는 PoB가 가이드에서 직접 보여주므로 passives.next 는 빈 배열로 두고 passives.stop 만 한 줄로 쓴다.
+모든 설명은 짧게(항목당 한 줄). 전체 응답이 길어지지 않게 한다.]]
 
 -- ---------------------------------------------------------------- API call
 
@@ -224,7 +226,7 @@ local function requestBody(model, context)
 	local dkjson = require("dkjson")
 	return dkjson.encode({
 		model = model,
-		max_tokens = 4000,
+		max_tokens = 8000,
 		system = SYSTEM,
 		tools = { { type = SEARCH_TOOL_TYPES[C.toolIdx], name = "web_search", max_uses = 6 } },
 		messages = { { role = "user", content = "다음은 PoB에서 뽑은 내 캐릭터 정보야. 육성 코칭해줘.\n\n" .. context } },
@@ -298,7 +300,8 @@ function C.Run(reason)
 		end
 		C.page = 1
 		C.updated = os.date("%m/%d %H:%M")
-		C.status = s_format("%s 갱신 (%s) · 이번 달 $%.2f / $%.0f", C.updated, reason or "수동", C.Spent(), C.budget)
+		C.status = s_format("%s 갱신 (%s) · 이번 달 $%.2f / $%.0f%s", C.updated, reason or "수동", C.Spent(), C.budget,
+			(C.plan and C.plan._partial) and " · 응답이 길어서 일부만 표시" or (not C.plan and " · 응답을 읽지 못했어요('원문'에서 확인)" or ""))
 		writeFile("ko_coach_last.txt", C.updated .. "\n" .. C.text)
 		-- the coach window that was open while waiting shows the result now
 		local top = main and main.popups and main.popups[1]
@@ -433,11 +436,49 @@ end
 
 -- ---------------------------------------------------------------- visual plan
 
+-- Close a JSON text that was cut off (max_tokens): drop the unfinished tail
+-- back to the last complete value and close the open brackets.
+local function repairJson(js)
+	local stack, inStr, esc = {}, false, false
+	local lastGood, lastStack = nil, nil
+	for i = 1, #js do
+		local ch = js:sub(i, i)
+		if inStr then
+			if esc then esc = false
+			elseif ch == "\\" then esc = true
+			elseif ch == '"' then inStr = false end
+		else
+			if ch == '"' then inStr = true
+			elseif ch == "{" or ch == "[" then t_insert(stack, ch)
+			elseif ch == "}" or ch == "]" then
+				table.remove(stack)
+				lastGood, lastStack = i, { unpack(stack) }
+				if #stack == 0 then return js:sub(1, i) end
+			elseif ch == "," then
+				lastGood, lastStack = i - 1, { unpack(stack) }
+			end
+		end
+	end
+	if not lastGood then return nil end
+	local out = js:sub(1, lastGood)
+	for k = #lastStack, 1, -1 do out = out .. (lastStack[k] == "{" and "}" or "]") end
+	return out
+end
+
 function C.ParsePlan(text)
 	if type(text) ~= "string" then return nil end
-	local js = text:match("(%b{})")
-	if not js then return nil end
-	local plan = require("dkjson").decode(js)
+	local dk = require("dkjson")
+	local start = text:find("{", 1, true)
+	if not start then return nil end
+	-- the balanced object must start at the first brace (a cut-off reply
+	-- would otherwise match an inner object)
+	local js = text:match("^%b{}", start)
+	local plan = js and dk.decode(js)
+	if type(plan) ~= "table" then
+		local fixed = start and repairJson(text:sub(start))
+		plan = fixed and dk.decode(fixed)
+		if type(plan) == "table" then plan._partial = true end
+	end
 	return type(plan) == "table" and plan or nil
 end
 

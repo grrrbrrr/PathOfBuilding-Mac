@@ -1469,7 +1469,7 @@ function G.MakeSets(build)
 	for _, sk in ipairs(G.SkillsAt(build, stage, lvl)) do
 		local gems = { { sk.name, gl } }
 		for _, sup in ipairs(sk.supports) do t_insert(gems, { sup.name, 1 }) end
-		addGroup(st, "가이드 " .. stageName(stage.label), gems)
+		addGroup(st, "", gems)
 	end
 	st:SetActiveSkillSet(origId)
 	G.skillSetId = set.id
