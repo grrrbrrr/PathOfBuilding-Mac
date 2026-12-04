@@ -23,8 +23,8 @@ jobs:
     timeout-minutes: 120
     strategy:
       matrix:
-        # Apple Silicon runners; macos-14 has had more spare capacity.
-        os: [macos-14]
+        # Apple Silicon runner image; switch to macos-15 if this one is unavailable.
+        os: [macos-26]
     steps:
       - name: Checkout (with submodules)
         uses: actions/checkout@v4
