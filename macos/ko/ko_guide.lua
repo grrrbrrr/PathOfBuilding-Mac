@@ -598,8 +598,11 @@ function G.BuildFilter(build)
 	local function add(s) t_insert(L, s) end
 	add(s_format("# PoB 한국어판 가이드 필터 — %s / %s / Lv%d / %s", G.group.name, stage.label, lvl, os.date("%Y-%m-%d %H:%M")))
 	add("# 가이드 기준으로 PoB가 만든 레벨링 필터. 레벨업·단계가 바뀌면 PoB에서 다시 만들어 붙여넣으세요.")
-	add("# 색 구분: 초록 = 내 캐릭터에 필요한 템 / 금색·빨강 = 팔면 돈 되는 템 (빨강 S > 금색 A > 노랑 B)")
-	add("#          파랑 = 제작 베이스·재료 / 초록 테두리 + 주황 글자 = 가이드·AI가 고른 고유템")
+	add("# 색 구분 (내 캐릭터용 3단계)")
+	add("#   밝은 초록 = 지금 필요 (가이드 현재 단계)")
+	add("#   청록      = 중간 지점 (AI 코치가 가이드까지 가는 길에 쓰라는 템)")
+	add("#   보라      = 미래 빌드 (가이드 다음 단계·후반 고유템과 베이스 — 주워서 보관)")
+	add("# 팔 템: 빨강 S > 금색 A > 노랑 B / 파랑 = 제작 베이스·재료")
 	add("")
 	add("# [가치 S] 최고가 화폐 — 빨간 배경, 큰 소리")
 	add('Show\n\tBaseType == "Mirror of Kalandra" "Divine Orb" "Perfect Exalted Orb" "Perfect Chaos Orb" "Perfect Regal Orb" "Hinekora\'s Lock" "Fracturing Orb"')
@@ -619,7 +622,7 @@ function G.BuildFilter(build)
 	local uniques, rares = {}, {}
 	for _, g in ipairs(G.GearAt(stage, lvl)) do if g.unique then t_insert(uniques, q(g.base)) end end
 	if #uniques > 0 then
-		add("# 가이드 고유템 베이스")
+		add("# [지금 필요] 가이드 현재 단계 고유템")
 		add("Show")
 		add("\tRarity Unique")
 		add("\tBaseType == " .. t_concat(uniques, " "))
@@ -643,15 +646,37 @@ function G.BuildFilter(build)
 		for _, b in ipairs(plan.buy or {}) do consider(type(b) == "table" and b.item or b) end
 		for _, c in ipairs(plan.collect or {}) do consider(c) end
 		if #aiUniques > 0 then
-			add("# AI 코치가 고른 고유템 (" .. tostring(C.updated or "") .. ")")
-			add("Show\n\tRarity Unique\n\tBaseType == " .. t_concat(aiUniques, " ") .. "\n\tSetFontSize 45\n\tSetTextColor 175 96 37\n\tSetBorderColor 51 255 119\n\tSetBackgroundColor 0 50 20\n\tPlayAlertSound 3 300\n\tMinimapIcon 0 Green Star")
+			add("# [중간 지점] AI 코치가 고른 고유템 (" .. tostring(C.updated or "") .. ")")
+			add("Show\n\tRarity Unique\n\tBaseType == " .. t_concat(aiUniques, " ") .. "\n\tSetFontSize 44\n\tSetTextColor 175 96 37\n\tSetBorderColor 0 200 160\n\tSetBackgroundColor 0 40 35\n\tPlayAlertSound 3 250\n\tMinimapIcon 0 Cyan Star")
 			add("")
 		end
 		if #aiBases > 0 then
-			add("# AI 코치가 모으라고 한 템")
-			add("Show\n\tBaseType == " .. t_concat(aiBases, " ") .. "\n\tSetFontSize 42\n\tSetBorderColor 51 255 119\n\tMinimapIcon 1 Green Circle")
+			add("# [중간 지점] AI 코치가 쓰거나 모으라고 한 템")
+			add("Show\n\tBaseType == " .. t_concat(aiBases, " ") .. "\n\tRarity Magic Rare Unique\n\tSetFontSize 42\n\tSetBorderColor 0 200 160\n\tMinimapIcon 1 Cyan Circle")
 			add("")
 		end
+	end
+	-- future stages of the guide
+	local futU, futB, seenF = {}, {}, {}
+	for _, fs in ipairs(G.group.stages) do
+		if fs.startLevel > stage.startLevel then
+			for _, gi in ipairs(G.GearAt(fs, fs.startLevel)) do
+				if gi.base ~= "" and not seenF[gi.base .. tostring(gi.unique)] then
+					seenF[gi.base .. tostring(gi.unique)] = true
+					if gi.unique then t_insert(futU, q(gi.base)) elseif build.data.itemBases[gi.base] then t_insert(futB, q(gi.base)) end
+				end
+			end
+		end
+	end
+	if #futU > 0 then
+		add("# [미래 빌드] 가이드 다음 단계 고유템 — 주워서 보관")
+		add("Show\n\tRarity Unique\n\tBaseType == " .. t_concat(futU, " ") .. "\n\tSetFontSize 44\n\tSetTextColor 175 96 37\n\tSetBorderColor 180 120 255\n\tSetBackgroundColor 35 15 50\n\tPlayAlertSound 3 250\n\tMinimapIcon 0 Purple Star")
+		add("")
+	end
+	if #futB > 0 then
+		add("# [미래 빌드] 다음 단계 베이스 (레어·높은 아이템 레벨 흰색)")
+		add("Show\n\tBaseType == " .. t_concat(futB, " ") .. "\n\tRarity Rare\n\tSetFontSize 40\n\tSetBorderColor 180 120 255\n\tMinimapIcon 2 Purple Diamond")
+		add("")
 	end
 	add("# 그 외 고유템 — 시세 확인해서 파세요")
 	add("Show\n\tRarity Unique\n\tSetFontSize 42\n\tSetTextColor 175 96 37\n\tSetBorderColor 230 200 60\n\tMinimapIcon 1 Orange Pentagon")
@@ -679,7 +704,7 @@ function G.BuildFilter(build)
 		add("")
 	end
 	if #rares > 0 then
-		add("# 가이드 베이스 레어 (업그레이드 후보)")
+		add("# [지금 필요] 가이드 현재 단계 베이스 레어 (업그레이드 후보)")
 		add("Show\n\tRarity Rare\n\tBaseType == " .. t_concat(rares, " ") .. "\n\tSetFontSize 44\n\tSetBorderColor 51 255 119\n\tPlayAlertSound 1 200\n\tMinimapIcon 1 Green Diamond")
 		add("")
 	end
