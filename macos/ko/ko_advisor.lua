@@ -357,7 +357,7 @@ local function priceBase(row, league)
 		row.baseDone = true
 		if res and res.count and res.count > 0 then
 			row.baseAmount, row.baseCurrency = res.amount, res.currency
-			row.basePrice = s_format("%s %s (매물 %d개)", tostring(res.amount), T(res.currency), res.count)
+			row.basePrice = s_format("%s %s (매물 %d개)", tostring(res.amount), (_G.PoBKoreanGuide and _G.PoBKoreanGuide.CurName or T)(res.currency), res.count)
 		end
 	end)
 end
@@ -408,7 +408,7 @@ local function priceItem(row, league)
 		local mid = list[m_max(1, m_floor((#list + 1) / 2))]
 		row.listings = #items
 		row.priceAmount, row.priceCurrency = mid, best
-		row.price = s_format("%s %s (최저 %s, 매물 %d개)", tostring(mid), T(best), tostring(list[1]), #items)
+		row.price = s_format("%s %s (최저 %s, 매물 %d개)", tostring(mid), (_G.PoBKoreanGuide and _G.PoBKoreanGuide.CurName or T)(best), tostring(list[1]), #items)
 	end)
 end
 

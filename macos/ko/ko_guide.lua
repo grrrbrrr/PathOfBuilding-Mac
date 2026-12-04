@@ -764,6 +764,11 @@ end
 
 
 
+local CUR_KO = { exalted = "엑잘티드 오브", chaos = "카오스 오브", divine = "신성한 오브", regal = "제왕의 오브",
+	alch = "연금술의 오브", aug = "확장의 오브", transmute = "진화의 오브", wisdom = "감정 주문서", annul = "소멸의 오브", vaal = "바알 오브" }
+local function curName(c) return CUR_KO[c] or T(tostring(c)) end
+G.CurName = curName
+
 -- cheap enough to just buy while levelling
 local BUY_MAX = { exalted = 2, chaos = 0.5, regal = 3, alch = 3, aug = 10, transmute = 20, wisdom = 50 }
 
@@ -832,9 +837,9 @@ function G.Decision(e)
 	end
 	local max = BUY_MAX[r.currency]
 	if max and r.amount <= max then
-		return s_format("^x33FF77지금 사세요 ^7%s %s ^8(최저 %s, 매물 %d개)", tostring(r.amount), T(r.currency), tostring(r.min), r.count), steps, need
+		return s_format("^x33FF77지금 사세요 ^7%s %s ^8(최저 %s, 매물 %d개)", tostring(r.amount), curName(r.currency), tostring(r.min), r.count), steps, need
 	end
-	return s_format("^xFFD700비싸요 ^7%s %s ^8(매물 %d개) → 직접 만들거나 파밍하세요", tostring(r.amount), T(r.currency), r.count), steps, need
+	return s_format("^xFFD700비싸요 ^7%s %s ^8(매물 %d개) → 직접 만들거나 파밍하세요", tostring(r.amount), curName(r.currency), r.count), steps, need
 end
 
 -- ---------------------------------------------------------------- item filter
@@ -1630,7 +1635,7 @@ function G.Todos(build)
 		local ss = G.SlotStatus(build)[e.slot]
 		if r and ss and ss.reached < ss.total then
 			if (r.count or 0) > 0 and BUY_MAX[r.currency] and r.amount <= BUY_MAX[r.currency] then
-				t_insert(todo, s_format("^xFFD700[구매]^7 %s: 목표 수치 템이 %s %s — 줍는 것보다 사는 게 빨라요 (거래소)", T(e.slot), tostring(r.amount), T(r.currency)))
+				t_insert(todo, s_format("^xFFD700[구매]^7 %s: 목표 수치 템이 %s %s — 줍는 것보다 사는 게 빨라요 (거래소)", T(e.slot), tostring(r.amount), curName(r.currency)))
 			end
 		end
 	end
@@ -1952,6 +1957,18 @@ function G.NextSyncChar(build)
 	G.status = s_format("자동 갱신 캐릭터: %s (Lv%s, %s)", e.char.name, tostring(e.char.level), tostring(e.char.league))
 end
 
+-- PoB guesses the act from passive points and quest rewards and often lands
+-- on "Endgame" for a fresh character; during the campaign use the level.
+function G.FixResistPenalty(build, level)
+	level = tonumber(level) or charLevel(build)
+	local idx = level < 16 and 1 or level < 29 and 2 or level < 41 and 3 or level < 52 and 4 or level < 58 and 5 or level < 65 and 6 or 7
+	local ctl = build.configTab and build.configTab.varControls and build.configTab.varControls.resistancePenalty
+	if ctl and ctl.SetSel and (ctl.selIndex or 7) > idx then
+		ctl:SetSel(idx)
+		build.buildFlag = true
+	end
+end
+
 function G.SyncNow(build)
 	local imp = build and build.importTab
 	if not imp then return end
@@ -1980,6 +1997,7 @@ function G.SyncNow(build)
 		if type(charData) ~= "table" then G.syncStatus = "캐릭터 갱신 실패" return end
 		local ok1, e1 = pcall(imp.ImportPassiveTreeAndJewels, imp, charData)
 		local ok2, e2 = pcall(imp.ImportItemsAndSkills, imp, charData)
+		pcall(G.FixResistPenalty, build, charData.level)
 		G.cache = nil
 		G.syncStatus = s_format("%s 캐릭터 갱신 %s (Lv%s)%s", os.date("%H:%M"), tostring(charData.name), tostring(charData.level),
 			(ok1 and ok2) and "" or (" 일부 실패: " .. tostring(e1 or e2)))
@@ -2067,6 +2085,7 @@ local REMOTE = {
 	stage_5 = function() G.stageManual = 5 G.cache = nil end,
 	status = function() end,
 	sync_char = function(b) G.SyncNow(b) end,
+	fix_res = function(b) G.FixResistPenalty(b) end,
 	sync_on = function() G.SetSyncOn(true) end,
 	sync_off = function() G.SetSyncOn(false) end,
 }
