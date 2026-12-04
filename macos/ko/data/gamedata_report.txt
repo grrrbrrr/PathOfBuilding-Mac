@@ -1,0 +1,16 @@
+table PassiveSkills: 9731 rows, +3030 names
+table Ascendancy: 37 rows, +5 names
+table Characters: 12 rows, +12 names
+table BaseItemTypes: 5496 rows, +4417 names
+table ActiveSkills: 1148 rows, +286 names
+table Words: 3246 rows, +3074 names
+Data@StatDescriptions@active_skill_gem_stat_descriptions.csd: 326 blocks, +478 templates
+Data@StatDescriptions@advanced_mod_stat_descriptions.csd: 18 blocks, +56 templates
+Data@StatDescriptions@gem_stat_descriptions.csd: 1332 blocks, +1562 templates
+Data@StatDescriptions@meta_gem_stat_descriptions.csd: 27 blocks, +36 templates
+Data@StatDescriptions@passive_skill_aura_stat_descriptions.csd: 23 blocks, +31 templates
+Data@StatDescriptions@passive_skill_stat_descriptions.csd: 207 blocks, +115 templates
+Data@StatDescriptions@skill_stat_descriptions.csd: 1907 blocks, +2158 templates
+Data@StatDescriptions@stat_descriptions.csd: 10776 blocks, +11298 templates
+Data@StatDescriptions@utility_flask_buff_stat_descriptions.csd: 8 blocks, +0 templates
+TOTAL names=15345 templates=15734 patch=0.5.5.10
