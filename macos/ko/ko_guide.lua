@@ -1432,7 +1432,109 @@ function G.OpenPopup()
 	end)
 	controls.other2 = mk("ButtonControl", nil, { 210, y, 130, 20 }, "다른 가이드", function() G.group = nil G.Scan() reopen() end)
 	controls.close = mk("ButtonControl", nil, { 350, y, 130, 20 }, "닫기", function() main:ClosePopup() end)
+	y = y + 26
+	controls.syncOn = mk("ButtonControl", nil, { -280, y, 200, 20 }, function()
+		return G.SyncOn() and "^x33FF77캐릭터 자동 갱신: 켜짐 (10분)" or "캐릭터 자동 갱신: 꺼짐"
+	end, function() G.SetSyncOn(not G.SyncOn()) end)
+	controls.syncChar = mk("ButtonControl", nil, { -60, y, 220, 20 }, function()
+		return "갱신할 캐릭터: " .. tostring(G.SyncChar() or "선택 ▸")
+	end, function() G.NextSyncChar(build) end)
+	controls.syncNow = mk("ButtonControl", nil, { 150, y, 180, 20 }, function()
+		return G.syncStatus and G.syncStatus:find("중", 1, true) and "^x8888FF갱신 중..." or "지금 캐릭터 갱신"
+	end, function() G.SyncNow(build) end)
 	main:OpenPopup(W, y + 34, "가이드 · " .. g.name, controls, nil, nil, "close")
+end
+
+-- ---------------------------------------------------------------- character sync
+-- Re-imports the chosen character (tree, jewels, items, skills) so level,
+-- guide stage and filter follow the game. Every 10 minutes when on, or on
+-- the remote command sync_char.
+local function readSetting(name)
+	if not userDir then return nil end
+	local f = io.open(userDir .. "/" .. name, "r")
+	if not f then return nil end
+	local v = f:read("*l")
+	f:close()
+	return v
+end
+local function writeSetting(name, v)
+	if not userDir then return end
+	local f = io.open(userDir .. "/" .. name, "w")
+	if f then f:write(v or "") f:close() end
+end
+
+G.syncInterval = 10 * 60
+function G.SyncChar() return G.syncCharName or readSetting("ko_sync_char.txt") end
+function G.SyncOn()
+	if G.syncEnabled == nil then G.syncEnabled = readSetting("ko_sync_on.txt") == "1" end
+	return G.syncEnabled
+end
+function G.SetSyncOn(on) G.syncEnabled = on writeSetting("ko_sync_on.txt", on and "1" or "0") end
+
+-- cycle the character to sync through the Import tab's list
+function G.NextSyncChar(build)
+	local cs = build.importTab and build.importTab.controls.charSelect
+	if not cs or not cs.list or #cs.list == 0 then
+		if build.importTab and build.importTab.DownloadCharacterList then pcall(build.importTab.DownloadCharacterList, build.importTab) end
+		G.status = "캐릭터 목록 불러오는 중... 잠시 후 다시 누르세요"
+		return
+	end
+	local cur, idx = G.SyncChar(), 0
+	for i, e in ipairs(cs.list) do if e.char and e.char.name == cur then idx = i end end
+	local e = cs.list[idx % #cs.list + 1]
+	G.syncCharName = e.char.name
+	writeSetting("ko_sync_char.txt", e.char.name)
+	G.status = s_format("자동 갱신 캐릭터: %s (Lv%s, %s)", e.char.name, tostring(e.char.level), tostring(e.char.league))
+end
+
+function G.SyncNow(build)
+	local imp = build and build.importTab
+	if not imp then return end
+	local cs = imp.controls.charSelect
+	if not cs.list or #cs.list == 0 then
+		G.syncPending = true
+		if not G.listAsked or os.time() - G.listAsked > 60 then
+			G.listAsked = os.time()
+			pcall(imp.DownloadCharacterList, imp)
+		end
+		G.syncStatus = "캐릭터 목록 불러오는 중"
+		return
+	end
+	local want = G.SyncChar()
+	if want then
+		for i, e in ipairs(cs.list) do if e.char and e.char.name == want then cs.selIndex = i end end
+	end
+	local e = cs.list[cs.selIndex or 1]
+	if not e then return end
+	G.syncPending = nil
+	G.lastSync = os.time()
+	G.syncStatus = "캐릭터 갱신 중: " .. tostring(e.char.name)
+	-- never import over a guide set: switch back to the user's own sets first
+	pcall(G.ShowMine)
+	imp:DownloadCharacter(function(charData)
+		if type(charData) ~= "table" then G.syncStatus = "캐릭터 갱신 실패" return end
+		local ok1, e1 = pcall(imp.ImportPassiveTreeAndJewels, imp, charData)
+		local ok2, e2 = pcall(imp.ImportItemsAndSkills, imp, charData)
+		G.cache = nil
+		G.syncStatus = s_format("%s 캐릭터 갱신 %s (Lv%s)%s", os.date("%H:%M"), tostring(charData.name), tostring(charData.level),
+			(ok1 and ok2) and "" or (" 일부 실패: " .. tostring(e1 or e2)))
+		if build.SaveDBFile and build.dbFileName then pcall(build.SaveDBFile, build) end
+		local A = _G.PoBKoreanAdvisor
+		if A then A.lastChar = charData pcall(A.currentLeague) end
+	end)
+end
+
+local function tickSync()
+	local build = currentBuild()
+	if not build then return end
+	if G.syncPending then
+		local cs = build.importTab and build.importTab.controls.charSelect
+		if cs and cs.list and #cs.list > 0 then G.SyncNow(build) end
+		return
+	end
+	if G.SyncOn() and os.time() - (G.lastSync or 0) >= G.syncInterval then
+		G.SyncNow(build)
+	end
 end
 
 -- ---------------------------------------------------------------- remote control
@@ -1459,6 +1561,8 @@ local function writeStatus(extra)
 	t_insert(L, "advisor " .. tostring(A and A.status))
 	t_insert(L, "guideStatus " .. tostring(G.status))
 	t_insert(L, "coach " .. tostring(C and C.status))
+	t_insert(L, s_format("sync %s char %s : %s", G.SyncOn() and "on" or "off", tostring(G.SyncChar()), tostring(G.syncStatus)))
+	t_insert(L, "filterSig " .. tostring(G.filterSig))
 	t_insert(L, s_format("prices %s/%s", tostring(G.priceDone), tostring(G.priceTotal)))
 	for slot, p in pairs(G.prices or {}) do
 		local r = p.res
@@ -1497,6 +1601,9 @@ local REMOTE = {
 	stage_3 = function() G.stageManual = 3 G.cache = nil end, stage_4 = function() G.stageManual = 4 G.cache = nil end,
 	stage_5 = function() G.stageManual = 5 G.cache = nil end,
 	status = function() end,
+	sync_char = function(b) G.SyncNow(b) end,
+	sync_on = function() G.SetSyncOn(true) end,
+	sync_off = function() G.SetSyncOn(false) end,
 }
 
 local nextPoll = 0
@@ -1530,6 +1637,7 @@ function G.Tick()
 	if not G.inited then pcall(G.Init) end
 	pcall(hookTree)
 	pcall(pollRemote)
+	pcall(tickSync)
 	-- Ctrl+G opens the guide window
 	local down = type(IsKeyDown) == "function" and IsKeyDown("CTRL") and IsKeyDown("g")
 	if down and not G.keyWasDown and main and #(main.popups or {}) == 0 and currentBuild() then
