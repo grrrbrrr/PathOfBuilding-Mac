@@ -664,6 +664,37 @@ function G.NeedPlan(build)
 	return plan
 end
 
+-- Per slot: how many of the target stats the equipped item reaches, what is
+-- still missing, and the next goal (the next tier that unlocks).
+function G.SlotStatus(build)
+	local stage = G.Stage(build)
+	local lvl = charLevel(build)
+	local out = {}
+	if not stage then return out end
+	for _, e in ipairs(G.TargetsAt(build, stage, lvl)) do
+		local item = equippedItem(build, e.slot)
+		local reached, total, missing, nextGoal, got = 0, 0, {}, nil, {}
+		for _, st in ipairs(e.stats) do
+			local name = T(st.text):gsub("%s*[%+%-]?#%%?", ""):gsub("^%s+", "")
+			if st.best then
+				total = total + 1
+				local have = statOn(item, st.text)
+				if have and have >= st.best.lo then
+					reached = reached + 1
+					t_insert(got, name)
+				else
+					t_insert(missing, s_format("%s %s 이상", name, fmtNum(st.best.lo)))
+				end
+			end
+			if st.nextT and (not nextGoal or st.nextT.level < nextGoal.level) then
+				nextGoal = { level = st.nextT.level, text = s_format("Lv%d부터 %s %s–%s", st.nextT.level, name, fmtNum(st.nextT.lo), fmtNum(st.nextT.hi)) }
+			end
+		end
+		out[e.slot] = { slot = e.slot, item = item and (item.title or item.name) or nil, reached = reached, total = total, missing = missing, nextGoal = nextGoal, got = got }
+	end
+	return out
+end
+
 local function needLines(build, add, compact)
 	local plan = G.NeedPlan(build)
 	if #plan == 0 then
@@ -1509,8 +1540,12 @@ local function snapshot(build)
 	local C = _G.PoBKoreanCoach
 	local needs = {}
 	for _, n in ipairs(G.Needs(build)) do t_insert(needs, n.key) end
+	local slots = {}
+	for slot, ss in pairs(G.SlotStatus(build)) do slots[slot] = { item = ss.item, reached = ss.reached, got = ss.got } end
+	local needAmt = {}
+	for _, n in ipairs(G.Needs(build)) do needAmt[n.key] = m_floor(n.amount) end
 	return { level = charLevel(build), stage = st and st.label, skills = skills, coach = C and C.updated,
-		needs = t_concat(needs, ","), filter = G.filterSig }
+		needs = t_concat(needs, ","), filter = G.filterSig, slots = slots, needAmt = needAmt }
 end
 
 function G.Todos(build)
@@ -1553,6 +1588,51 @@ function G.Todos(build)
 	-- rule 5: level up since last check -> look at target rolls once
 	if seen.level and cur.level > seen.level then
 		t_insert(todo, s_format("^xFFD700[레벨 %d]^7 목표 템 수치가 올라갔어요 — 마을에서 '목표 템 수치'로 △·✗ 부위 확인", cur.level))
+	end
+	-- rule 8: gear changed -> reached / progress and the next goal
+	local seenSlots = seen.slots or {}
+	for slot, ss in pairs(G.SlotStatus(build)) do
+		local before = seenSlots[slot] or {}
+		if ss.item and (ss.item ~= before.item or ss.reached > (before.reached or 0)) and ss.total > 0 then
+			if ss.reached >= ss.total then
+				t_insert(todo, s_format("^x33FF77[달성]^7 %s 목표 다 채움 (%s) — 다음 목표: %s", T(slot), T(ss.item),
+					ss.nextGoal and ss.nextGoal.text or "이 단계 최고치"))
+			else
+				t_insert(todo, s_format("^x70C0FF[진행]^7 %s %d/%d 달성 (%s) — 남은 것: %s", T(slot), ss.reached, ss.total, T(ss.item), t_concat(ss.missing, ", ")))
+			end
+		end
+	end
+	-- rule 9: options gained (even when the slot is not complete)
+	for slot, ss in pairs(G.SlotStatus(build)) do
+		local before = {}
+		for _, n in ipairs((seenSlots[slot] or {}).got or {}) do before[n] = true end
+		local newGot = {}
+		for _, n in ipairs(ss.got or {}) do if not before[n] then t_insert(newGot, n) end end
+		if #newGot > 0 and seen.slots then
+			t_insert(todo, s_format("^x33FF77[옵션]^7 %s에서 %s 확보", T(slot), t_concat(newGot, "·")))
+		end
+	end
+	local nowAmt = {}
+	for _, n in ipairs(G.Needs(build)) do nowAmt[n.key] = m_floor(n.amount) end
+	for key, was in pairs(seen.needAmt or {}) do
+		local now = nowAmt[key] or 0
+		if now < was then
+			local KO = { Fire = "화염 저항", Cold = "냉기 저항", Lightning = "번개 저항", Chaos = "카오스 저항", Spirit = "정신력", Life = "생명력", Str = "힘", Dex = "민첩", Int = "지능" }
+			t_insert(todo, now == 0 and s_format("^x33FF77[옵션]^7 %s 부족분 다 메움 (%d → 0)", KO[key] or key, was)
+				or s_format("^x33FF77[옵션]^7 %s 부족 %d → %d (%d 메움)", KO[key] or key, was, now, was - now))
+		end
+	end
+	-- rule 10: market says cheap -> buy; otherwise farm/craft (from the last price check)
+	local stage = G.Stage(build)
+	for _, e in ipairs(stage and G.TargetsAt(build, stage, charLevel(build)) or {}) do
+		local p = G.prices and G.prices[e.slot]
+		local r = p and p.res
+		local ss = G.SlotStatus(build)[e.slot]
+		if r and ss and ss.reached < ss.total then
+			if (r.count or 0) > 0 and BUY_MAX[r.currency] and r.amount <= BUY_MAX[r.currency] then
+				t_insert(todo, s_format("^xFFD700[구매]^7 %s: 목표 수치 템이 %s %s — 줍는 것보다 사는 게 빨라요 (거래소)", T(e.slot), tostring(r.amount), T(r.currency)))
+			end
+		end
 	end
 	-- rule 6: new AI coaching
 	if cur.coach and cur.coach ~= seen.coach then
@@ -1610,7 +1690,9 @@ local function targetLines(build)
 		local eq = equippedItem(build, e.slot)
 		local fill = G.slotNeeds and G.slotNeeds[e.slot]
 		add(s_format("^xFFD700%s ^7%s %s  %s", T(e.slot), T(e.base), baseNote, decision or "^8['시세 확인'을 누르면 살지/만들지 알려줘요]"))
-		add(s_format("   ^8장착 중: ^7%s%s", eq and T(eq.title or eq.name or eq.baseName or "?") or "^8없음",
+		local ss = G.SlotStatus and G.SlotStatus(build)[e.slot]
+		add(s_format("   ^8장착 중: ^7%s%s%s", eq and T(eq.title or eq.name or eq.baseName or "?") or "^8없음",
+			ss and ss.total > 0 and (ss.reached >= ss.total and s_format("  ^x33FF77✓ %d/%d 달성", ss.reached, ss.total) or s_format("  ^xFF9050%d/%d 달성", ss.reached, ss.total)) or "",
 			fill and ("   ^xFF9050이 부위로 메울 것: " .. t_concat(fill, ", ")) or ""))
 		for _, st in ipairs(e.stats) do
 			local name = T(st.text):gsub("%s*[%+%-]?#%%?", ""):gsub("^%s+", "")
@@ -2021,6 +2103,14 @@ function G.Tick()
 	pcall(hookTree)
 	pcall(pollRemote)
 	pcall(tickSync)
+	do
+		local b = currentBuild()
+		local A = _G.PoBKoreanAdvisor
+		if b and G.group and A and A.currentLeague and A.currentLeague() and (G.pricedLevel ~= charLevel(b)) and not (G.priceTotal and (G.priceDone or 0) < G.priceTotal) then
+			G.pricedLevel = charLevel(b)
+			pcall(G.PriceTargets, b)
+		end
+	end
 	if os.clock() > (G.nextTodo or 0) then
 		G.nextTodo = os.clock() + 5
 		local b = currentBuild()
