@@ -51,6 +51,18 @@ local function getMake()
 	return make
 end
 
+-- Stage names as planners write them; anything else is shown as is.
+local STAGE_KO = {
+	["Campaign"] = "캠페인", ["Early Mapping"] = "초반 맵핑", ["Mid Mapping"] = "중반 맵핑",
+	["Late Mapping"] = "후반 맵핑", ["Endgame"] = "엔드게임", ["Leveling"] = "레벨링",
+}
+local function stageName(label)
+	if STAGE_KO[label] then return STAGE_KO[label] end
+	local w, rest = label:match("^(%a+)%s+(.+)$")
+	local pre = ({ Early = "초반", Mid = "중반", Late = "후반" })[w or ""]
+	return pre and (pre .. " " .. rest) or label
+end
+
 local function currentBuild() return main and main.modes and main.modes.BUILD end
 
 -- Planner markup: "<b>{<m>{text}}", "<rgb(1, 2, 3)>{text}" -> "text"
@@ -237,13 +249,15 @@ function G.Steps(build)
 	local steps, missing = {}, 0
 	local n = 0
 	local points = availablePoints(build)
+	-- ascendancy nodes count only after the trials (an ascendancy is chosen)
+	local ascended = (tonumber(spec.curAscendClassId) or 0) > 0
 	for _, p in ipairs(stage.passives) do
 		local nodeId = ids[p.id]
 		local node = nodeId and spec.nodes[nodeId]
 		if node then
 			local asc = node.ascendancyName ~= nil
 			if not asc and node.type ~= "ClassStart" and node.type ~= "AscendClassStart" then n = n + 1 end
-			t_insert(steps, { node = node, step = asc and nil or n, asc = asc, note = p.note, now = asc or n <= points })
+			t_insert(steps, { node = node, step = asc and nil or n, asc = asc, note = p.note, now = (asc and ascended) or (not asc and n <= points) })
 		else
 			missing = missing + 1
 		end
@@ -423,7 +437,7 @@ function G.MakeSets(build)
 	local hashes = {}
 	for _, s in ipairs(steps) do if s.now then t_insert(hashes, s.node.id) end end
 	spec:ImportFromNodeList(stage.ascendancy, nil, nil, 0, hashes, {}, {}, {})
-	spec.title = s_format("%s %s · Lv%d", PREFIX, stage.label, lvl)
+	spec.title = s_format("%s %s · Lv%d", PREFIX, stageName(stage.label), lvl)
 	t_insert(tt.specList, spec)
 	G.specIdx = #tt.specList
 	-- skills at this level
@@ -433,7 +447,7 @@ function G.MakeSets(build)
 		if id ~= st.activeSkillSetId and st.skillSets[id] and isGuide(st.skillSets[id].title) then st:DeleteSkillSet(id, i) end
 	end
 	local origId = st.activeSkillSetId
-	local set = st:NewSkillSet(nil, s_format("%s %s · Lv%d", PREFIX, stage.label, lvl))
+	local set = st:NewSkillSet(nil, s_format("%s %s · Lv%d", PREFIX, stageName(stage.label), lvl))
 	st:SetActiveSkillSet(set.id)
 	local gl = gemLevel(lvl)
 	for _, sk in ipairs(G.SkillsAt(build, stage, lvl)) do
@@ -449,7 +463,7 @@ function G.MakeSets(build)
 		local id = it.itemSetOrderList[i]
 		if id ~= it.activeItemSetId and it.itemSets[id] and isGuide(it.itemSets[id].title) then it:DeleteItemSet(id, i) end
 	end
-	local iset = it:CopyItemSet(it.activeItemSetId, s_format("%s %s 장비", PREFIX, stage.label))
+	local iset = it:CopyItemSet(it.activeItemSetId, s_format("%s %s 장비", PREFIX, stageName(stage.label)))
 	local db = main.uniqueDB and main.uniqueDB.list or {}
 	for _, gi in ipairs(G.GearAt(stage, lvl)) do
 		local raw
@@ -643,8 +657,8 @@ function G.OpenPopup()
 	-- stage tabs
 	local x = 20
 	for i, s in ipairs(g.stages) do
-		local label = s_format("%s ^8%d+", s.label, s.startLevel)
-		local w = m_max(110, DrawStringWidth(14, "VAR", s.label) + 50)
+		local label = s_format("%s ^8%d+", stageName(s.label), s.startLevel)
+		local w = m_max(110, DrawStringWidth(14, "VAR", stageName(s.label)) + 50)
 		local b = mk("ButtonControl", { "TOPLEFT", nil, "TOPLEFT" }, { x, y, w, 22 }, label, function()
 			G.stageManual = i
 			G.stagePick[s.startLevel] = i
