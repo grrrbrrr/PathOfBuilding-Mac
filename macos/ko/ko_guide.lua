@@ -596,6 +596,17 @@ function G.BuildFilter(build)
 	local lvl = charLevel(build)
 	local L = {}
 	local function add(s) t_insert(L, s) end
+	-- reference table shown in PoB: { label, colour, names }
+	local sections = {}
+	G.filterSections = sections
+	local function sec(label, col, list)
+		local names, seenN = {}, {}
+		for _, n in ipairs(list or {}) do
+			local k = T((n:gsub('^"', ""):gsub('"$', "")))
+			if not seenN[k] then seenN[k] = true t_insert(names, k) end
+		end
+		t_insert(sections, { label = label, col = col, names = names })
+	end
 	add(s_format("# PoB 한국어판 가이드 필터 — %s / %s / Lv%d / %s", G.group.name, stage.label, lvl, os.date("%Y-%m-%d %H:%M")))
 	add("# 가이드 기준으로 PoB가 만든 레벨링 필터. 레벨업·단계가 바뀌면 PoB에서 다시 만들어 붙여넣으세요.")
 	add("# 색 구분 (내 캐릭터용 3단계)")
@@ -604,14 +615,17 @@ function G.BuildFilter(build)
 	add("#   보라      = 미래 빌드 (가이드 다음 단계·후반 고유템과 베이스 — 주워서 보관)")
 	add("# 팔 템: 빨강 S > 금색 A > 노랑 B / 파랑 = 제작 베이스·재료")
 	add("")
+	sec("가치 S · 최고가 화폐 (빨간 배경, 큰 소리)", "^xFF3030", { "Divine Orb", "Mirror of Kalandra", "Perfect Exalted Orb", "Perfect Chaos Orb", "Fracturing Orb" })
 	add("# [가치 S] 최고가 화폐 — 빨간 배경, 큰 소리")
 	add('Show\n\tBaseType == "Mirror of Kalandra" "Divine Orb" "Perfect Exalted Orb" "Perfect Chaos Orb" "Perfect Regal Orb" "Hinekora\'s Lock" "Fracturing Orb"')
 	add("\tSetFontSize 45\n\tSetTextColor 255 255 255\n\tSetBorderColor 255 0 0\n\tSetBackgroundColor 200 0 0\n\tPlayAlertSound 6 300\n\tPlayEffect Red\n\tMinimapIcon 0 Red Star")
 	add("")
+	sec("가치 A · 팔아도 좋은 화폐 (금색)", "^xFFD700", { "Exalted Orb", "Chaos Orb", "Orb of Annulment", "Vaal Orb", "Orb of Chance" })
 	add("# [가치 A] 팔아도 좋은 화폐·재료")
 	add('Show\n\tBaseType == "Exalted Orb" "Chaos Orb" "Orb of Annulment" "Vaal Orb" "Greater Exalted Orb" "Greater Chaos Orb" "Greater Regal Orb" "Orb of Chance"')
 	add("\tSetFontSize 43\n\tSetTextColor 255 215 0\n\tSetBorderColor 255 215 0\n\tSetBackgroundColor 60 45 0\n\tPlayAlertSound 2 250\n\tPlayEffect Yellow\n\tMinimapIcon 1 Yellow Star")
 	add("")
+	sec("가치 B · 아이템 레벨 75+ 반지·목걸이·허리띠, 경로석·서판·주얼 (노랑)", "^xE6C83C", {})
 	add("# [가치 B] 제작 재료로 팔리는 높은 아이템 레벨 장신구 (레어/흰색)")
 	add('Show\n\tClass == "Rings" "Amulets" "Belts"\n\tRarity Normal Rare\n\tItemLevel >= 75')
 	add("\tSetFontSize 40\n\tSetBorderColor 230 200 60\n\tMinimapIcon 2 Yellow Diamond")
@@ -622,6 +636,9 @@ function G.BuildFilter(build)
 	local uniques, rares = {}, {}
 	for _, g in ipairs(G.GearAt(stage, lvl)) do if g.unique then t_insert(uniques, q(g.base)) end end
 	if #uniques > 0 then
+		local un = {}
+		for _, g in ipairs(G.GearAt(stage, lvl)) do if g.unique then t_insert(un, g.unique) end end
+		sec("지금 필요 · 가이드 현재 단계 고유템 (초록 테두리)", "^x33FF77", un)
 		add("# [지금 필요] 가이드 현재 단계 고유템")
 		add("Show")
 		add("\tRarity Unique")
@@ -646,11 +663,13 @@ function G.BuildFilter(build)
 		for _, b in ipairs(plan.buy or {}) do consider(type(b) == "table" and b.item or b) end
 		for _, c in ipairs(plan.collect or {}) do consider(c) end
 		if #aiUniques > 0 then
+			sec("중간 지점 · AI 코치가 고른 고유템 (청록)", "^x00C8A0", aiUniques)
 			add("# [중간 지점] AI 코치가 고른 고유템 (" .. tostring(C.updated or "") .. ")")
 			add("Show\n\tRarity Unique\n\tBaseType == " .. t_concat(aiUniques, " ") .. "\n\tSetFontSize 44\n\tSetTextColor 175 96 37\n\tSetBorderColor 0 200 160\n\tSetBackgroundColor 0 40 35\n\tPlayAlertSound 3 250\n\tMinimapIcon 0 Cyan Star")
 			add("")
 		end
 		if #aiBases > 0 then
+			sec("중간 지점 · AI 코치가 쓰거나 모으라고 한 템 (청록)", "^x00C8A0", aiBases)
 			add("# [중간 지점] AI 코치가 쓰거나 모으라고 한 템")
 			add("Show\n\tBaseType == " .. t_concat(aiBases, " ") .. "\n\tRarity Magic Rare Unique\n\tSetFontSize 42\n\tSetBorderColor 0 200 160\n\tMinimapIcon 1 Cyan Circle")
 			add("")
@@ -669,18 +688,22 @@ function G.BuildFilter(build)
 		end
 	end
 	if #futU > 0 then
+		sec("미래 빌드 · 다음 단계 고유템, 주워서 보관 (보라)", "^xB478FF", futU)
 		add("# [미래 빌드] 가이드 다음 단계 고유템 — 주워서 보관")
 		add("Show\n\tRarity Unique\n\tBaseType == " .. t_concat(futU, " ") .. "\n\tSetFontSize 44\n\tSetTextColor 175 96 37\n\tSetBorderColor 180 120 255\n\tSetBackgroundColor 35 15 50\n\tPlayAlertSound 3 250\n\tMinimapIcon 0 Purple Star")
 		add("")
 	end
 	if #futB > 0 then
+		sec("미래 빌드 · 다음 단계 베이스 레어 (보라)", "^xB478FF", futB)
 		add("# [미래 빌드] 다음 단계 베이스 (레어·높은 아이템 레벨 흰색)")
 		add("Show\n\tBaseType == " .. t_concat(futB, " ") .. "\n\tRarity Rare\n\tSetFontSize 40\n\tSetBorderColor 180 120 255\n\tMinimapIcon 2 Purple Diamond")
 		add("")
 	end
+	sec("그 외 고유템 · 시세 확인해서 파세요 (주황 글자, 노랑 테두리)", "^xAF6025", {})
 	add("# 그 외 고유템 — 시세 확인해서 파세요")
 	add("Show\n\tRarity Unique\n\tSetFontSize 42\n\tSetTextColor 175 96 37\n\tSetBorderColor 230 200 60\n\tMinimapIcon 1 Orange Pentagon")
 	add("")
+	sec("제작 화폐 (금색 테두리)", "^xFFD700", CURRENCY)
 	add("# 제작 화폐")
 	add("Show")
 	add("\tClass == \"Stackable Currency\"")
@@ -692,6 +715,7 @@ function G.BuildFilter(build)
 	add("# 에센스")
 	add("Show\n\tBaseType \"Essence\"\n\tSetFontSize 40\n\tSetBorderColor 120 200 255\n\tMinimapIcon 2 Blue Circle")
 	add("")
+	sec("스킬·보조·정신 젬 (청록 테두리)", "^x1EC8C8", GEMS)
 	add("# 스킬·보조·정신 젬 (가이드 젬)")
 	local gems = {}
 	for _, g in ipairs(GEMS) do t_insert(gems, q(g)) end
@@ -704,6 +728,13 @@ function G.BuildFilter(build)
 		add("")
 	end
 	if #rares > 0 then
+		sec("지금 필요 · 가이드 베이스 레어, 업그레이드 후보 (초록 테두리)", "^x33FF77", rares)
+		local cb = {}
+		local seenB = {}
+		for _, e in ipairs(G.TargetsAt(build, stage, lvl)) do
+			if not seenB[e.base] then seenB[e.base] = true t_insert(cb, s_format("%s ilvl %d+", T(e.base), neededIlvl(e))) end
+		end
+		sec("제작 베이스 · 흰색·파란색 (파랑 테두리)", "^x70C0FF", cb)
 		add("# [지금 필요] 가이드 현재 단계 베이스 레어 (업그레이드 후보)")
 		add("Show\n\tRarity Rare\n\tBaseType == " .. t_concat(rares, " ") .. "\n\tSetFontSize 44\n\tSetBorderColor 51 255 119\n\tPlayAlertSound 1 200\n\tMinimapIcon 1 Green Diamond")
 		add("")
@@ -838,6 +869,22 @@ function G.OpenFilterPopup(text, source)
 	addLine("^8한 번 만들면 레벨업·단계 변경·AI 코칭 때마다 다운로드 폴더의 필터 파일이 자동으로 갱신돼요")
 	if G.status ~= "" then addLine("^x33FF77" .. G.status) end
 	y = y + 6
+	-- reference table of the guide filter
+	if build and not G.filterSections then pcall(G.BuildFilter, build) end
+	if G.filterSections then
+		addLine("^xFFD700필터 참조표 ^8(가이드 필터의 색과 들어 있는 템)")
+		for _, sc in ipairs(G.filterSections) do
+			if y > 470 then break end
+			local names = t_concat(sc.names, ", ")
+			if #names > 110 then names = names:sub(1, 107):gsub("[\128-\191]*$", ""):gsub("[\192-\255]$", "") .. "…" end
+			addLine(s_format("%s■ %s", sc.col, sc.label))
+			if names ~= "" then
+				t_insert(controls, mk("LabelControl", { "TOPLEFT", nil, "TOPLEFT" }, { 40, y - 2, 0, 14 }, "^7" .. names))
+				y = y + 16
+			end
+		end
+		y = y + 6
+	end
 	if text then
 		local res, nBlocks = G.CheckFilter(build, text)
 		local bad, maybe = {}, {}
