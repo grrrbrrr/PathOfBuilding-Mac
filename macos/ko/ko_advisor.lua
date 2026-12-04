@@ -288,7 +288,8 @@ function A.searchPrice(q, league, cb)
 	local trq = tradeRequests()
 	if not trq or not league then return cb(nil, "시세 조회 불가") end
 	trq:SearchWithQuery("poe2", league, require("dkjson").encode(q), function(items, errMsg)
-		if errMsg or type(items) ~= "table" then return cb(nil, "시세 조회 실패") end
+		if errMsg and tostring(errMsg):find("No Matching Results", 1, true) then return cb({ count = 0 }) end
+		if errMsg or type(items) ~= "table" then return cb(nil, "시세 조회 실패: " .. tostring(errMsg)) end
 		local byCur = {}
 		for _, it in ipairs(items) do
 			if it.amount and it.currency then
@@ -378,8 +379,12 @@ local function priceItem(row, league)
 	trq:SearchWithQuery("poe2", league, json, function(items, errMsg)
 		row.pricing = false
 		row.priceDone = true
+		if errMsg and tostring(errMsg):find("No Matching Results", 1, true) then
+			row.listings = 0
+			return
+		end
 		if errMsg or type(items) ~= "table" then
-			row.price = "시세 조회 실패"
+			row.price = "시세 조회 실패: " .. tostring(errMsg)
 			return
 		end
 		-- cheapest few listings, most common currency
