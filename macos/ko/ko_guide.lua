@@ -472,9 +472,13 @@ function G.Needs(build)
 	if not out then return {} end
 	local lvl = charLevel(build)
 	local needs = {}
+	-- during the campaign aim for a level-appropriate resistance, the cap (75%)
+	-- from the end of the campaign on
+	local resGoal = lvl >= 60 and 75 or m_min(75, m_floor(lvl * 1.25))
 	for _, e in ipairs({ "Fire", "Cold", "Lightning" }) do
-		local miss = tonumber(out["Missing" .. e .. "Resist"]) or 0
-		if miss > 0 then t_insert(needs, { key = e, amount = miss, text = s_format("%s %d%% 부족 (현재 %d%%)", NEED_KO[e], miss, tonumber(out[e .. "Resist"]) or 0) }) end
+		local cur = tonumber(out[e .. "Resist"]) or 0
+		local miss = lvl >= 60 and (tonumber(out["Missing" .. e .. "Resist"]) or 0) or m_max(0, resGoal - cur)
+		if miss > 0 then t_insert(needs, { key = e, amount = miss, text = s_format("%s %d%% 부족 (현재 %d%%, 레벨 %d 목표 %d%%)", NEED_KO[e], miss, cur, lvl, lvl >= 60 and 75 or resGoal) }) end
 	end
 	if lvl >= 40 and (tonumber(out.ChaosResist) or 0) < 0 then
 		t_insert(needs, { key = "Chaos", amount = -out.ChaosResist, text = s_format("카오스 저항 %d%% (0 이상 권장)", out.ChaosResist) })
