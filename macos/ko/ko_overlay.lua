@@ -41,7 +41,7 @@ local t_concat, t_insert = table.concat, table.insert
 -- downloaded at startup into App Support, so translations follow game updates
 -- without reinstalling. The copy in the bundle is the fallback.
 local RAW_BASE = "https://raw.githubusercontent.com/grrrbrrr/PathOfBuilding-Mac/master/macos/ko/data/"
-local DATA_FILES = { "ko_names.lua", "ko_stats.lua", "ko_names_manual.lua", "ko_ui.lua" }
+local DATA_FILES = { "ko_names.lua", "ko_stats.lua", "ko_names_manual.lua", "ko_ui.lua", "ko_names_game.lua", "ko_stats_game.lua" }
 local downloadDir = userDir and (userDir .. "/ko_data/")
 
 local function loadTable(path)
@@ -63,7 +63,7 @@ local function loadData(name)
 	end
 	local chunk, err = loadfile(dir .. "data/" .. name)
 	if not chunk then
-		ConLog("missing %s: %s", name, tostring(err))
+		if not s_find(name, "_game") then ConLog("missing %s: %s", name, tostring(err)) end
 		return {}
 	end
 	local ok, data = pcall(chunk)
@@ -111,6 +111,9 @@ end
 for en, ko in pairs(loadData("ko_names_manual.lua")) do addExact(en, ko, true) end
 for en, ko in pairs(loadData("ko_names.lua")) do addExact(en, ko, true) end
 for _, pair in ipairs(loadData("ko_stats.lua")) do addTemplate(pair[1], pair[2], true) end
+-- Official client text pulled straight from the PoE2 patch CDN wins over all.
+for en, ko in pairs(loadData("ko_names_game.lua")) do addExact(en, ko, true) end
+for _, pair in ipairs(loadData("ko_stats_game.lua")) do addTemplate(pair[1], pair[2], true) end
 
 -- ---------------------------------------------------------------------------
 -- Number tokenising
@@ -167,11 +170,18 @@ local function tokenize(s)
 end
 
 local function fillTemplate(tpl, toks)
-	local idx = 0
-	local res = s_gsub(tpl, "#", function()
-		idx = idx + 1
-		return toks[idx] or "#"
+	-- "{#n}": n-th number of the English line (game templates, Korean word
+	-- order may differ); plain "#": next number in order.
+	local res = s_gsub(tpl, "{#(%d+)}", function(n)
+		return toks[tonumber(n)] or "#"
 	end)
+	if s_find(res, "#", 1, true) then
+		local idx = 0
+		res = s_gsub(res, "#", function()
+			idx = idx + 1
+			return toks[idx] or "#"
+		end)
+	end
 	return res
 end
 

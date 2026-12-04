@@ -1,0 +1,49 @@
+# Pulls the English + Korean game text for PoE2 straight from GGG's patch CDN
+# (pathofexile-dat) and regenerates data/ko_names_game.lua / ko_stats_game.lua.
+# Runs weekly and whenever the tools change; the app downloads the result.
+name: Korean dictionary from game data
+
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  push:
+    branches: [master]
+    paths:
+      - "macos/ko/tools/fetch_gamedata.py"
+      - "macos/ko/tools/build_from_gamedata.py"
+      - ".github/workflows/ko-gamedata.yml"
+      - "macos/ko/GAMEDATA_TRIGGER"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  gamedata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pathofexile-dat
+        run: npm install --global pathofexile-dat
+      - name: Fetch game text
+        continue-on-error: true
+        run: python3 macos/ko/tools/fetch_gamedata.py "$RUNNER_TEMP/gamedata"
+      - name: Build dictionaries
+        continue-on-error: true
+        run: python3 macos/ko/tools/build_from_gamedata.py "$RUNNER_TEMP/gamedata" macos/ko/data
+      - name: Commit results and logs
+        if: always()
+        run: |
+          cp "$RUNNER_TEMP/gamedata/fetch.log" macos/ko/data/gamedata_fetch.log 2>/dev/null || echo "no fetch log" > macos/ko/data/gamedata_fetch.log
+          ls -la "$RUNNER_TEMP/gamedata" "$RUNNER_TEMP/gamedata/files" "$RUNNER_TEMP/gamedata/tables"/* >> macos/ko/data/gamedata_fetch.log 2>&1 || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add macos/ko/data
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Update Korean dictionary from PoE2 game data"
+          git pull --rebase -q
+          git push
