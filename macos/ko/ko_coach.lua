@@ -66,6 +66,16 @@ function C.SetKey(k)
 	writeFile("ko_coach_key", (k or ""):match("^%s*(.-)%s*$"))
 end
 
+function C.GetGuide()
+	local g = readFile("ko_coach_guide")
+	g = g and g:match("^%s*(.-)%s*$")
+	return (g and #g > 0) and g or nil
+end
+
+function C.SetGuide(url)
+	writeFile("ko_coach_guide", (url or ""):match("^%s*(.-)%s*$"))
+end
+
 local function month() return os.date("%Y-%m") end
 
 function C.Spent()
@@ -173,6 +183,10 @@ local function gatherContext(build)
 			t_insert(inv, s_format("  %s | %s | slot=%s | %s | price=%s", tostring(row.name), v, tostring(row.slot), t_concat(row.reasons or {}, "; "), tostring(row.price)))
 		end
 		t_insert(parts, t_concat(inv, "\n"))
+	end
+	local guide = C.GetGuide()
+	if guide then
+		t_insert(parts, "[GUIDE] 사용자가 따라가는 가이드: " .. guide .. "\n이 가이드의 단계(레벨링/초반 맵핑/후반)와 추천을 최우선 기준으로 삼고, web_search로 내용을 확인하라. 가이드와 현재 메타가 다르면 둘 다 짧게 언급하라.")
 	end
 	local league = adv and adv.lastChar and adv.lastChar.league
 	t_insert(parts, "[LEAGUE] " .. tostring(league or "unknown") .. " ; platform: Xbox with cross-play (PC trade site)")
@@ -348,6 +362,21 @@ function C.OpenKeyPopup()
 	main:OpenPopup(560, 110, "AI 키 설정", controls, "save", "edit", "close")
 end
 
+function C.OpenGuidePopup()
+	local mk = getMake()
+	local controls = {}
+	t_insert(controls, mk("LabelControl", nil, { 0, 20, 0, 16 }, "^7따라가는 가이드 주소 (maxroll, mobalytics 등)"))
+	controls.edit = mk("EditControl", nil, { 0, 44, 620, 20 }, C.GetGuide() or "", "https://...", "%c", 500)
+	t_insert(controls, mk("LabelControl", nil, { 0, 72, 0, 14 }, "^8가이드의 PoB 코드는 '비교' 탭에 가져오면 목표 빌드로 쓰여요"))
+	controls.save = mk("ButtonControl", nil, { -60, 98, 100, 20 }, "저장", function()
+		C.SetGuide(controls.edit.buf)
+		main:ClosePopup()
+		C.status = C.GetGuide() and "가이드 저장됨. '다시 코칭'을 눌러보세요." or "가이드 지움"
+	end)
+	controls.close = mk("ButtonControl", nil, { 60, 98, 100, 20 }, "취소", function() main:ClosePopup() end)
+	main:OpenPopup(660, 132, "가이드 설정", controls, "save", "edit", "close")
+end
+
 function C.OpenPopup()
 	local mk = getMake()
 	if not C.text then
@@ -383,7 +412,8 @@ function C.OpenPopup()
 		return C.auto and "자동 코칭: 켜짐" or "자동 코칭: 꺼짐"
 	end, function() C.auto = not C.auto end)
 	controls.key = mk("ButtonControl", nil, { 120, y, 90, 20 }, "키 설정", function() main:ClosePopup() C.OpenKeyPopup() end)
-	controls.close = mk("ButtonControl", nil, { 230, y, 90, 20 }, "닫기", function() main:ClosePopup() end)
+	controls.guide = mk("ButtonControl", nil, { 220, y, 90, 20 }, "가이드", function() main:ClosePopup() C.OpenGuidePopup() end)
+	controls.close = mk("ButtonControl", nil, { 320, y, 90, 20 }, "닫기", function() main:ClosePopup() end)
 	main:OpenPopup(WIDTH, y + 34, s_format("육성 코치  (%d/%d)", C.page, pages), controls, nil, nil, "close")
 end
 
@@ -805,8 +835,9 @@ function C.OpenDashboard()
 		return C.auto and "자동 코칭: 켜짐" or "자동 코칭: 꺼짐"
 	end, function() C.auto = not C.auto end)
 	controls.key = mk("ButtonControl", nil, { 110, y, 80, 20 }, "키 설정", function() main:ClosePopup() C.OpenKeyPopup() end)
-	controls.text = mk("ButtonControl", nil, { 200, y, 80, 20 }, "원문", function() main:ClosePopup() C.OpenPopup() end)
-	controls.close = mk("ButtonControl", nil, { 290, y, 80, 20 }, "닫기", function() main:ClosePopup() end)
+	controls.guide = mk("ButtonControl", nil, { 200, y, 90, 20 }, "가이드", function() main:ClosePopup() C.OpenGuidePopup() end)
+	controls.text = mk("ButtonControl", nil, { 300, y, 60, 20 }, "원문", function() main:ClosePopup() C.OpenPopup() end)
+	controls.close = mk("ButtonControl", nil, { 370, y, 60, 20 }, "닫기", function() main:ClosePopup() end)
 	main:OpenPopup(WIDTH, y + 34, "육성 코치" .. (C.updated and (" · " .. C.updated) or ""), controls, nil, nil, "close")
 end
 
