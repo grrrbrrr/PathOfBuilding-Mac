@@ -225,6 +225,17 @@ end
 
 local function charLevel(build) return tonumber(build and build.characterLevel) or 1 end
 
+-- Run fn with the stage chosen by level (a stage tab opened for a look must
+-- not change to-dos, the filter or the AI context)
+function G.WithAutoStage(fn, ...)
+	local saved = G.stageManual
+	G.stageManual = nil
+	local r = { pcall(fn, ...) }
+	G.stageManual = saved
+	if not r[1] then error(r[2], 0) end
+	return unpack(r, 2)
+end
+
 -- Level used to show a stage: a later stage picked by hand is previewed at
 -- its own starting level
 local function viewLevel(build, stage)
@@ -543,7 +554,7 @@ function G.Needs(build)
 	local key = "G.Needs"
 	G._memo = G._memo or {}
 	local m = G._memo[key]
-	local rev = tostring(build and build.outputRevision) .. "|" .. tostring(charLevel(build))
+	local rev = tostring(build and build.outputRevision) .. "|" .. tostring(charLevel(build)) .. "|" .. tostring(G.stageManual)
 	if m and m.rev == rev and os.clock() - m.t < 2 then return m.v end
 	local v = G._NeedsRaw(build)
 	G._memo[key] = { v = v, t = os.clock(), rev = rev }
@@ -616,7 +627,7 @@ function G.NeedPlan(build)
 	local key = "G.NeedPlan"
 	G._memo = G._memo or {}
 	local m = G._memo[key]
-	local rev = tostring(build and build.outputRevision) .. "|" .. tostring(charLevel(build))
+	local rev = tostring(build and build.outputRevision) .. "|" .. tostring(charLevel(build)) .. "|" .. tostring(G.stageManual)
 	if m and m.rev == rev and os.clock() - m.t < 2 then return m.v end
 	local v = G._NeedPlanRaw(build)
 	G._memo[key] = { v = v, t = os.clock(), rev = rev }
@@ -713,7 +724,7 @@ function G.SlotStatus(build)
 	local key = "G.SlotStatus"
 	G._memo = G._memo or {}
 	local m = G._memo[key]
-	local rev = tostring(build and build.outputRevision) .. "|" .. tostring(charLevel(build))
+	local rev = tostring(build and build.outputRevision) .. "|" .. tostring(charLevel(build)) .. "|" .. tostring(G.stageManual)
 	if m and m.rev == rev and os.clock() - m.t < 2 then return m.v end
 	local v = G._SlotStatusRaw(build)
 	G._memo[key] = { v = v, t = os.clock(), rev = rev }
@@ -953,7 +964,9 @@ end
 
 local function q(s) return '"' .. s .. '"' end
 
-function G.BuildFilter(build)
+function G.BuildFilter(build) return G.WithAutoStage(G._BuildFilterAuto, build) end
+
+function G._BuildFilterAuto(build)
 	local stage = G.Stage(build)
 	if not stage then return nil end
 	local lvl = charLevel(build)
@@ -1546,7 +1559,9 @@ end
 
 -- ---------------------------------------------------------------- text for the AI coach
 
-function G.ContextText(build)
+function G.ContextText(build) return G.WithAutoStage(G._ContextTextAuto, build) end
+
+function G._ContextTextAuto(build)
 	local stage = G.Stage(build)
 	if not stage then return nil end
 	local lvl = charLevel(build)
@@ -1610,7 +1625,9 @@ local function snapshot(build)
 		needs = t_concat(needs, ","), filter = G.filterSig, slots = slots, needAmt = needAmt }
 end
 
-function G.Todos(build)
+function G.Todos(build) return G.WithAutoStage(G._TodosAuto, build) end
+
+function G._TodosAuto(build)
 	if not build or not G.group then return {} end
 	local cur = snapshot(build)
 	if not G.seen then
@@ -2241,7 +2258,7 @@ function G.Tick()
 		end
 		local build = currentBuild()
 		if G.filterMade and build then
-			local stage = G.Stage(build)
+			local stage = G.WithAutoStage(G.Stage, build)
 			local C = _G.PoBKoreanCoach
 			local sig = tostring(stage and stage.label) .. "|" .. charLevel(build) .. "|" .. tostring(C and C.updated)
 			if G.filterSig and sig ~= G.filterSig then pcall(G.SaveFilter, build, true) end
