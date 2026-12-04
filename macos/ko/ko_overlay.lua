@@ -96,10 +96,8 @@ local function addTemplate(en, ko, override)
 	end
 end
 
--- Lowest priority first; later sources override.
-for en, ko in pairs(loadData("ko_names_manual.lua")) do addExact(en, ko, true) end
-for en, ko in pairs(loadData("ko_names.lua")) do addExact(en, ko, true) end
-for _, pair in ipairs(loadData("ko_stats.lua")) do addTemplate(pair[1], pair[2], true) end
+-- Lowest priority first; later sources override: UI labels, then hand
+-- translated passive names, then the official game text.
 do
 	-- UI strings: a '#' marks a number, like the stat templates.
 	for en, ko in pairs(loadData("ko_ui.lua")) do
@@ -110,6 +108,9 @@ do
 		end
 	end
 end
+for en, ko in pairs(loadData("ko_names_manual.lua")) do addExact(en, ko, true) end
+for en, ko in pairs(loadData("ko_names.lua")) do addExact(en, ko, true) end
+for _, pair in ipairs(loadData("ko_stats.lua")) do addTemplate(pair[1], pair[2], true) end
 
 -- ---------------------------------------------------------------------------
 -- Number tokenising
@@ -288,9 +289,10 @@ local function translateLower(s)
 	local c = lowerCache[s]
 	if c ~= nil then return c or nil end
 	if not lowerExact then buildLower() end
-	local res = lowerExact[s]
+	local key0 = s_match(s, "^%s*(.-)%s*$")
+	local res = lowerExact[key0]
 	if not res then
-		local key, toks = tokenize(s)
+		local key, toks = tokenize(key0)
 		local tpl = lowerTemplates[key]
 		if tpl then res = fillTemplate(tpl, toks) end
 	end

@@ -1,0 +1,51 @@
+# Boots PoB (PoE2) headless with the Korean overlay against the trees users
+# actually run (the in-app updater follows upstream master, beta opt-in follows
+# beta), so an upstream change that breaks translation or Korean search shows up
+# here before users notice.
+name: Korean overlay headless test
+
+on:
+  push:
+  schedule:
+    - cron: "41 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  headless:
+    name: PoB2 @ ${{ matrix.branch }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: [master, beta]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build pinned LuaJIT and lua-utf8
+        run: |
+          git clone -q --depth 1 -b macos-port-ko https://github.com/grrrbrrr/PathOfBuilding-SimpleGraphic.git sg
+          git -C sg submodule update --init --depth 1 libs/luautf8
+          port_dir=sg/vcpkg-ports/ports/luajit/$(ls sg/vcpkg-ports/ports/luajit | sort | tail -1)
+          ref=$(grep -oE '\bREF [0-9a-f]{40}' "$port_dir/portfile.cmake" | awk '{print $2}')
+          git init -q luajit-src
+          git -C luajit-src fetch --quiet --depth 1 https://github.com/LuaJIT/LuaJIT "$ref"
+          git -C luajit-src checkout -q FETCH_HEAD
+          make -C luajit-src -j"$(nproc)" > /dev/null
+          mkdir -p cmod
+          gcc -O2 -shared -fPIC -include limits.h -Iluajit-src/src sg/libs/luautf8/lutf8lib.c -o cmod/lua-utf8.so
+
+      - name: Fetch PoB PoE2 (${{ matrix.branch }})
+        run: git clone -q --depth 1 -b ${{ matrix.branch }} https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git pob
+
+      - name: Run headless test
+        run: |
+          cd pob/src
+          export LUA_PATH="$PWD/../runtime/lua/?.lua;$PWD/../runtime/lua/?/init.lua;;"
+          export LUA_CPATH="$GITHUB_WORKSPACE/cmod/?.so;;"
+          export KO_DIR="$GITHUB_WORKSPACE/macos/ko/"
+          env -u CI "$GITHUB_WORKSPACE/luajit-src/src/luajit" "$GITHUB_WORKSPACE/macos/ko/tools/headless_test.lua" < /dev/null | grep -vE "^(Loading|Downloading|missing node)" | tee out.log
+          grep -q "ALL OK" out.log
