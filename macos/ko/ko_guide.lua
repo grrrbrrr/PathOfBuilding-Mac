@@ -455,6 +455,12 @@ local function neededIlvl(e)
 	return n
 end
 
+local CATEGORY = {
+	Belt = "accessory.belt", Amulet = "accessory.amulet", ["Ring 1"] = "accessory.ring", ["Ring 2"] = "accessory.ring",
+	Helmet = "armour.helmet", ["Body Armour"] = "armour.chest", Gloves = "armour.gloves", Boots = "armour.boots",
+}
+local function tooHigh(e, lvl) return (e.baseLevel or 1) > lvl + 5 end
+
 -- Trade query: guide base, the first three priorities at the target roll,
 -- usable at the character's level
 function G.TargetQuery(e, lvl)
@@ -474,11 +480,19 @@ function G.TargetQuery(e, lvl)
 	if #plain > 0 then t_insert(stats, { type = "count", value = { min = m_max(1, #plain - (#groups > 0 and 1 or 0)) }, filters = plain }) end
 	for _, g in ipairs(groups) do t_insert(stats, g) end
 	if #stats == 0 then return nil end
-	return { query = { status = { option = "online" }, type = e.base, stats = stats,
+	local q = { query = { status = { option = "online" }, type = e.base, stats = stats,
 		filters = { type_filters = { filters = { rarity = { option = "nonunique" } } },
 			req_filters = { filters = { lvl = { max = lvl } } } } },
 		sort = { price = "asc" } }
+	-- guide base not wearable yet: any base of that slot type
+	if tooHigh(e, lvl) and CATEGORY[e.slot] then
+		q.query.type = nil
+		q.query.filters.type_filters.filters.category = { option = CATEGORY[e.slot] }
+	end
+	return q
 end
+
+
 
 -- cheap enough to just buy while levelling
 local BUY_MAX = { exalted = 2, chaos = 0.5, regal = 3, alch = 3, aug = 10, transmute = 20, wisdom = 50 }
@@ -1164,14 +1178,24 @@ local function targetLines(build)
 	local lvl = charLevel(build)
 	local targets = G.TargetsAt(build, stage, lvl)
 	add(s_format("^xFFD700레벨 %d 기준 목표 ^8(이 수치 이상이면 좋은 템 · ▸ 다음 등급은 그 지역 레벨부터)", lvl))
-	local bases = {}
-	for _, e in ipairs(targets) do t_insert(bases, s_format("%s(ilvl %d+)", T(e.base), neededIlvl(e))) end
+	local bases, seenB = {}, {}
+	for _, e in ipairs(targets) do
+		if not seenB[e.base] then
+			seenB[e.base] = true
+			if tooHigh(e, lvl) then
+				t_insert(bases, s_format("^8%s(Lv%d부터)^7", T(e.base), e.baseLevel))
+			else
+				t_insert(bases, s_format("%s(ilvl %d+)", T(e.base), neededIlvl(e)))
+			end
+		end
+	end
 	add("^x70C0FF모을 베이스: ^7" .. t_concat(bases, ", "))
 	add("^8흰색·파란색으로 주워서 상자에 모으세요. 제작 재료로 쓰거나, 아이템 레벨 높은 건 팔 수 있어요.")
 	add("")
 	for _, e in ipairs(targets) do
 		local decision, steps = G.Decision(e)
-		add(s_format("^xFFD700%s ^7%s ^8(베이스 Lv%d)  %s", T(e.slot), T(e.base), e.baseLevel, decision or "^8['시세 확인'을 누르면 살지/만들지 알려줘요]"))
+		local baseNote = tooHigh(e, lvl) and s_format("^xFF9050(베이스 Lv%d — 지금은 아무 %s나)", e.baseLevel, T(e.slot):gsub("%s*%d+$", "")) or s_format("^8(베이스 Lv%d)", e.baseLevel)
+		add(s_format("^xFFD700%s ^7%s %s  %s", T(e.slot), T(e.base), baseNote, decision or "^8['시세 확인'을 누르면 살지/만들지 알려줘요]"))
 		for _, st in ipairs(e.stats) do
 			local name = T(st.text):gsub("%s*[%+%-]?#%%?", ""):gsub("^%s+", "")
 			if st.any then name = name .. " ^8(아무 하나)" end
