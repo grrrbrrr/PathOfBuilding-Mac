@@ -225,6 +225,15 @@ end
 
 local function charLevel(build) return tonumber(build and build.characterLevel) or 1 end
 
+-- Level used to show a stage: a later stage picked by hand is previewed at
+-- its own starting level
+local function viewLevel(build, stage)
+	local lvl = charLevel(build)
+	if G.stageManual and stage and stage.startLevel and stage.startLevel > lvl then return stage.startLevel end
+	return lvl
+end
+G.ViewLevel = viewLevel
+
 local function availablePoints(build)
 	local extra = build.calcsTab and build.calcsTab.mainOutput and build.calcsTab.mainOutput.ExtraPoints or 0
 	return m_max(0, charLevel(build) - 1 + (tonumber(extra) or 0))
@@ -1723,7 +1732,8 @@ local function targetLines(build)
 	local function add(s) t_insert(L, s) end
 	local stage = G.Stage(build)
 	if not stage then return L end
-	local lvl = charLevel(build)
+	local lvl = viewLevel(build, stage)
+	if lvl ~= charLevel(build) then add(s_format("^x8888FF미리보기: %s 단계를 레벨 %d 기준으로 보여줘요 ('레벨 자동'을 누르면 지금 레벨로)", stageName(stage.label), lvl)) end
 	local targets = G.TargetsAt(build, stage, lvl)
 	needLines(build, add, false)
 	add("")
@@ -1830,15 +1840,16 @@ local function panelLines(build)
 	end
 	if missing and missing > 0 then add(s_format("^8트리에서 못 찾은 가이드 노드 %d개 (버전 차이)", missing)) end
 	add("")
-	add("^xFFD700지금 쓸 스킬 ^8(젬 레벨은 대략값)")
-	for _, e in ipairs(G.SkillsAt(build, stage, lvl)) do
+	local vlvl = viewLevel(build, stage)
+	add(vlvl ~= lvl and s_format("^xFFD700%s 단계 스킬 ^8(레벨 %d 기준 미리보기)", stageName(stage.label), vlvl) or "^xFFD700지금 쓸 스킬 ^8(젬 레벨은 대략값)")
+	for _, e in ipairs(G.SkillsAt(build, stage, vlvl)) do
 		local sup = {}
 		for _, s in ipairs(e.supports) do t_insert(sup, chip(s.name, s.gem)) end
 		add("  " .. chip(e.name, e.gem) .. (#sup > 0 and ("  ^8+ ^7" .. t_concat(sup, ", ")) or ""))
 	end
 	add("")
 	add("^xFFD700장비 ^8(우선순위 앞쪽 3개)")
-	for _, g in ipairs(G.GearAt(stage, lvl)) do
+	for _, g in ipairs(G.GearAt(stage, vlvl)) do
 		local pr = {}
 		for i, p in ipairs(g.priority) do if i <= 3 then t_insert(pr, T(p)) end end
 		add(s_format("  ^8%s ^7%s%s  ^8%s", T(g.slot), g.unique and ("^xAF6025" .. T(g.unique) .. " ^8/ ^7") or "", T(g.base), t_concat(pr, " · ")))
