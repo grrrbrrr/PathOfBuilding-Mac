@@ -1664,6 +1664,11 @@ function G.Todos(build)
 	end
 	local nowAmt = {}
 	for _, n in ipairs(G.Needs(build)) do nowAmt[n.key] = m_floor(n.amount) end
+	if G.resetNeedBaseline then
+		G.resetNeedBaseline = nil
+		seen.needAmt = nowAmt
+		if G._writeSetting then G._writeSetting("ko_guide_seen.txt", require("dkjson").encode(seen)) end
+	end
 	for key, was in pairs(seen.needAmt or {}) do
 		local now = nowAmt[key] or 0
 		if now < was then
@@ -2011,6 +2016,9 @@ function G.FixResistPenalty(build, level)
 	if ctl and ctl.SetSel and (ctl.selIndex or 7) > idx then
 		ctl:SetSel(idx)
 		build.buildFlag = true
+		-- a settings change is not progress: restart the shortfall baseline
+		G._memo = nil
+		G.resetNeedBaseline = true
 	end
 end
 
