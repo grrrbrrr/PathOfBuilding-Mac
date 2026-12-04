@@ -357,6 +357,76 @@ function G.GearAt(stage, lvl)
 	return out
 end
 
+-- ---------------------------------------------------------------- target rolls
+-- For each guide gear slot: which roll of each priority stat can drop at the
+-- current area level, from PoB's affix table (data.itemMods.Item), and the
+-- level where the next tier unlocks. "Farm for at least this" targets.
+
+local function normLine(l)
+	l = l:gsub("%(([%d%.]+)%-([%d%.]+)%)", "#"):gsub("[%d%.]+", "#"):gsub("^%+", ""):gsub("%s*%(local%)", "")
+	return l:lower()
+end
+
+local GROUPS = {
+	["#% total resistance"] = { "#% to fire resistance", "#% to cold resistance", "#% to lightning resistance" },
+	["#% total elemental resistance"] = { "#% to fire resistance", "#% to cold resistance", "#% to lightning resistance" },
+	["# total attributes"] = { "# to strength", "# to dexterity", "# to intelligence" },
+}
+
+local function baseWeight(mod, tags)
+	for i, key in ipairs(mod.weightKey or {}) do
+		if tags[key] then return mod.weightVal[i] or 0 end
+	end
+	return 0
+end
+
+local function rangeOf(line)
+	local a, b = line:match("%(([%d%.]+)%-([%d%.]+)%)")
+	if a then return tonumber(a), tonumber(b) end
+	local n = line:match("([%d%.]+)")
+	n = tonumber(n)
+	return n, n
+end
+
+function G.TargetsAt(build, stage, lvl)
+	local out = {}
+	local data = build and build.data
+	local mods = data and data.itemMods and data.itemMods.Item
+	if not mods or not stage then return out end
+	local ilvl = m_max(1, lvl)
+	for _, g in ipairs(G.GearAt(stage, lvl)) do
+		local base = data.itemBases and data.itemBases[g.base]
+		if base and not g.unique and not g.slot:find("Flask") and not g.slot:find("Charm") then
+			local entry = { slot = g.slot, base = g.base, baseLevel = base.req and base.req.level or 1, stats = {} }
+			for i, p in ipairs(g.priority) do
+				if i > 4 then break end
+				local key = normLine(p:gsub("^Pseudo%s+", ""))
+				local wants = GROUPS[key] or { key }
+				local best, nextT
+				for _, mod in pairs(mods) do
+					local line = mod[1]
+					if type(line) == "string" and not mod[2] and (mod.type == "Prefix" or mod.type == "Suffix") then
+						local nl = normLine(line)
+						for _, w in ipairs(wants) do
+							if nl == w and baseWeight(mod, base.tags or {}) > 0 then
+								local lo, hi = rangeOf(line)
+								if (mod.level or 1) <= ilvl then
+									if not best or (mod.level or 1) > best.level then best = { level = mod.level or 1, lo = lo, hi = hi } end
+								elseif not nextT or (mod.level or 1) < nextT.level then
+									nextT = { level = mod.level, lo = lo, hi = hi }
+								end
+							end
+						end
+					end
+				end
+				t_insert(entry.stats, { text = p, any = GROUPS[key] ~= nil, best = best, nextT = nextT })
+			end
+			t_insert(out, entry)
+		end
+	end
+	return out
+end
+
 -- ---------------------------------------------------------------- tree badges
 
 local function hookTree()
@@ -573,7 +643,35 @@ local function chip(name, gem)
 	return (gemColor[c] or "^7") .. T(name) .. "^7"
 end
 
+local function fmtNum(n)
+	if not n then return "?" end
+	return (n == m_floor(n)) and tostring(m_floor(n)) or tostring(n)
+end
+
+local function targetLines(build)
+	local L = {}
+	local function add(s) t_insert(L, s) end
+	local stage = G.Stage(build)
+	if not stage then return L end
+	local lvl = charLevel(build)
+	add(s_format("^xFFD700레벨 %d 지역에서 나오는 범위 기준 ^8(최고 등급 하한 이상이면 좋은 템, 다음 등급은 그 지역 레벨부터)", lvl))
+	add("^8베이스는 가이드 추천. 이 수치 이상 붙은 레어/마법템을 주워 끼고, 나머지는 버리세요.")
+	add("")
+	for _, e in ipairs(G.TargetsAt(build, stage, lvl)) do
+		add(s_format("^xFFD700%s ^7%s ^8(베이스 Lv%d)", T(e.slot), T(e.base), e.baseLevel))
+		for _, st in ipairs(e.stats) do
+			local name = T(st.text):gsub("%s*[%+%-]?#%%?", ""):gsub("^%s+", "")
+			if st.any then name = name .. " ^8(아무 하나)" end
+			local cur = st.best and s_format("^x33FF77≥ %s ^8(지금 최고 %s–%s)", fmtNum(st.best.lo), fmtNum(st.best.lo), fmtNum(st.best.hi)) or "^8아직 안 나옴"
+			local nx = st.nextT and s_format("  ^8▸ Lv%d부터 %s–%s", st.nextT.level, fmtNum(st.nextT.lo), fmtNum(st.nextT.hi)) or ""
+			add(s_format("   ^7%s  %s%s", name, cur, nx))
+		end
+	end
+	return L
+end
+
 local function panelLines(build)
+	if G.view == "target" then return targetLines(build) end
 	local L = {}
 	local function add(s) t_insert(L, s) end
 	local stage = G.Stage(build)
@@ -709,13 +807,16 @@ function G.OpenPopup()
 		G.showOnTree = not G.showOnTree
 		if G.showOnTree and build then build.viewMode = "TREE" main:ClosePopup() end
 	end)
-	controls.other = mk("ButtonControl", nil, { -180, y, 140, 20 }, "다른 가이드", function() G.group = nil G.Scan() reopen() end)
+	controls.other = mk("ButtonControl", nil, { -180, y, 140, 20 }, function()
+		return G.view == "target" and "^x33FF77지금 할 것 보기" or "^x33FF77목표 템 수치"
+	end, function() G.view = (G.view == "target") and nil or "target" reopen() end)
 	controls.coach = mk("ButtonControl", nil, { -30, y, 140, 20 }, "AI 코치", function()
 		main:ClosePopup()
 		local C = _G.PoBKoreanCoach
 		if C then C.OpenDashboard(true) end
 	end)
-	controls.close = mk("ButtonControl", nil, { 130, y, 160, 20 }, "닫기", function() main:ClosePopup() end)
+	controls.other2 = mk("ButtonControl", nil, { 110, y, 100, 20 }, "다른 가이드", function() G.group = nil G.Scan() reopen() end)
+	controls.close = mk("ButtonControl", nil, { 220, y, 100, 20 }, "닫기", function() main:ClosePopup() end)
 	main:OpenPopup(W, y + 34, "가이드 · " .. g.name, controls, nil, nil, "close")
 end
 
