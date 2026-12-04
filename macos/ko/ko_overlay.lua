@@ -98,7 +98,7 @@ end
 
 -- Lowest priority first; later sources override: UI labels, then hand
 -- translated passive names, then the official game text.
-do
+local function loadDictionaries()
 	-- UI strings: a '#' marks a number, like the stat templates.
 	for en, ko in pairs(loadData("ko_ui.lua")) do
 		if s_find(en, "#", 1, true) then
@@ -108,12 +108,14 @@ do
 		end
 	end
 end
-for en, ko in pairs(loadData("ko_names_manual.lua")) do addExact(en, ko, true) end
-for en, ko in pairs(loadData("ko_names.lua")) do addExact(en, ko, true) end
-for _, pair in ipairs(loadData("ko_stats.lua")) do addTemplate(pair[1], pair[2], true) end
--- Official client text pulled straight from the PoE2 patch CDN wins over all.
-for en, ko in pairs(loadData("ko_names_game.lua")) do addExact(en, ko, true) end
-for _, pair in ipairs(loadData("ko_stats_game.lua")) do addTemplate(pair[1], pair[2], true) end
+	for en, ko in pairs(loadData("ko_names_manual.lua")) do addExact(en, ko, true) end
+	for en, ko in pairs(loadData("ko_names.lua")) do addExact(en, ko, true) end
+	for _, pair in ipairs(loadData("ko_stats.lua")) do addTemplate(pair[1], pair[2], true) end
+	-- Official client text pulled straight from the PoE2 patch CDN wins over all.
+	for en, ko in pairs(loadData("ko_names_game.lua")) do addExact(en, ko, true) end
+	for _, pair in ipairs(loadData("ko_stats_game.lua")) do addTemplate(pair[1], pair[2], true) end
+end
+loadDictionaries()
 
 -- ---------------------------------------------------------------------------
 -- Number tokenising
@@ -451,21 +453,40 @@ local function startDictionaryDownload()
 			if f then f:write(response.body) f:close() end
 		end)
 	end
+	-- Once every file has arrived, newer data is applied right away
+	-- instead of waiting for the next launch.
+	local pending, changed = #DATA_FILES, false
+	local function finished()
+		pending = pending - 1
+		if pending == 0 and changed then
+			pcall(loadDictionaries)
+			cache, cacheSize = {}, 0
+			ConLog("dictionaries refreshed")
+		end
+	end
 	for _, name in ipairs(DATA_FILES) do
-		pcall(launch.DownloadPage, launch, RAW_BASE .. name, function(response, errMsg)
+		local ok = pcall(launch.DownloadPage, launch, RAW_BASE .. name, function(response, errMsg)
 			if errMsg or type(response) ~= "table" or type(response.body) ~= "string" then
-				return
+				return finished()
 			end
 			local chunk = loadstring(response.body)
-			if not chunk then return end
+			if not chunk then return finished() end
 			local ok, data = pcall(chunk)
-			if not ok or type(data) ~= "table" or next(data) == nil then return end
-			local f = io.open(downloadDir .. name, "wb")
-			if f then
-				f:write(response.body)
-				f:close()
+			if not ok or type(data) ~= "table" or next(data) == nil then return finished() end
+			local old = io.open(downloadDir .. name, "rb")
+			local same = old and old:read("*a") == response.body
+			if old then old:close() end
+			if not same then
+				local f = io.open(downloadDir .. name, "wb")
+				if f then
+					f:write(response.body)
+					f:close()
+					changed = true
+				end
 			end
+			finished()
 		end)
+		if not ok then finished() end
 	end
 end
 
