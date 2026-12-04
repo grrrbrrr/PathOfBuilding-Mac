@@ -331,13 +331,75 @@ end
 
 -- ---------------------------------------------------------------- evaluation
 
+-- Bag items. PoE1-style responses use charData.inventory; PoE2 responses can
+-- put them elsewhere (e.g. "rucksack" or mixed into "items"), so take every
+-- list of items whose inventoryId is a bag and is not equipped.
+local BAG_IDS = { MainInventory = true, Rucksack = true, Inventory = true, Backpack = true }
+function A.bagItems(charData)
+	local out, seen = {}, {}
+	local function scan(list, assumeBag)
+		if type(list) ~= "table" then return end
+		for _, d in ipairs(list) do
+			if type(d) == "table" and d.id and not seen[d.id] and (d.typeLine or d.baseType)
+				and (assumeBag or BAG_IDS[d.inventoryId or ""]) then
+				seen[d.id] = true
+				t_insert(out, d)
+			end
+		end
+	end
+	scan(charData.inventory, true)
+	scan(charData.rucksack, true)
+	for k, v in pairs(charData) do
+		if k ~= "equipment" and k ~= "jewels" and type(v) == "table" then scan(v, false) end
+	end
+	return out
+end
+
+function A.describeKeys(charData)
+	local parts = {}
+	for k, v in pairs(charData or {}) do
+		if type(v) == "table" then t_insert(parts, s_format("%s:%d", k, #v)) end
+	end
+	table.sort(parts)
+	return t_concat(parts, " ")
+end
+
+-- Guide stat priorities for a slot ("# to maximum Life", ...) -> how many
+-- of them the item has. Used when no Compare-tab target is set.
+local function guidePriorities(build, slotName)
+	local G = _G.PoBKoreanGuide
+	if not G or not G.group or not G.Stage then return nil end
+	local stage = G.Stage(build)
+	if not stage then return nil end
+	for _, g in ipairs(G.GearAt(stage, tonumber(build.characterLevel) or 1)) do
+		if g.slot == slotName then return g.priority, g end
+	end
+end
+
+local function guideMatch(item, prio)
+	if not prio or #prio == 0 then return 0, 0 end
+	local lines = {}
+	for _, list in ipairs({ item.explicitModLines or {}, item.implicitModLines or {}, item.enchantModLines or {} }) do
+		for _, ml in ipairs(list) do t_insert(lines, (ml.line or ""):lower()) end
+	end
+	local have = 0
+	for _, p in ipairs(prio) do
+		-- "+#% total Resistance" style pseudo lines: any resistance counts
+		local pat = p:lower():gsub("^%+", ""):gsub("total ", ""):gsub("[%(%)%.%%%+%-%*%?%[%]%^%$]", "%%%0"):gsub("#", "[%%d%%.%%-]+")
+		for _, l in ipairs(lines) do
+			if l:find(pat) or (p:find("total Resistance", 1, true) and l:find("resistance", 1, true)) then have = have + 1 break end
+		end
+	end
+	return have, #prio
+end
+
 local function evaluate(build, charData)
 	local calcFunc, baseOut = build.calcsTab:GetMiscCalculator()
 	local cur = baseOut or build.calcsTab.mainOutput
 	local entry = targetEntry(build)
 	local tgt = targetOutput(entry)
 	local rows = {}
-	for _, d in ipairs(charData.inventory or {}) do
+	for _, d in ipairs(A.bagItems(charData)) do
 		local row = A.byId[d.id]
 		if not row then
 			local item = itemFromApi(d)
@@ -356,6 +418,17 @@ local function evaluate(build, charData)
 					if want > 0 then
 						s = s + (have / want) * 0.8
 						if have > 0 then t_insert(reasons, s_format("목표 %s 속성 %d/%d 일치", T(slotName), have, want)) end
+					elseif not entry then
+						local prio, g = guidePriorities(build, slotName)
+						local gh, gw = guideMatch(row.item, prio)
+						if gw > 0 then
+							s = s + (gh / gw) * 0.6
+							if gh > 0 then t_insert(reasons, s_format("가이드 %s 우선 옵션 %d/%d", T(slotName), gh, gw)) end
+						end
+						if g and g.base ~= "" and row.item.baseName == g.base then
+							t_insert(reasons, "가이드 추천 베이스")
+							s = s + 0.1
+						end
 					end
 					if s > bestScore then bestScore, bestSlot, bestReasons = s, slotName, reasons end
 				end
@@ -382,7 +455,13 @@ local function evaluate(build, charData)
 	end
 	A.results = rows
 	A.target = entry and (entry.label or entry.buildName) or nil
-	A.status = s_format("%s 기준 · 장비 %d개 · 가방 %d개 · 판정 %d개", os.date("%H:%M"), #(charData.equipment or {}), #(charData.inventory or {}), #rows)
+	local bag = #A.bagItems(charData)
+	A.status = s_format("%s 기준 · 장비 %d개 · 가방 %d개 · 판정 %d개", os.date("%H:%M"), #(charData.equipment or {}), bag, #rows)
+	if bag == 0 then
+		-- show what the server sent, to see where the bag went
+		A.status = A.status .. "  ^8[" .. A.describeKeys(charData) .. "]"
+		ConPrintf("[ko advisor] character keys: %s", A.describeKeys(charData))
+	end
 end
 
 local function finalVerdict(row)
@@ -463,7 +542,10 @@ function A.OpenPopup()
 	end)
 	local controls = {}
 	local y = 20
-	local header = A.target and ("목표 빌드: " .. A.target) or "목표 빌드 없음 (비교 탭에 넣으면 그 빌드 기준으로 판정해요)"
+	local G = _G.PoBKoreanGuide
+	local header = A.target and ("목표 빌드: " .. A.target)
+		or (G and G.group and ("목표: 가이드 장비 우선순위 (" .. tostring(G.group.name) .. ")"))
+		or "목표 빌드 없음 (비교 탭에 넣거나 가이드를 불러오면 그 기준으로 판정해요)"
 	t_insert(controls, make("LabelControl", nil, { 0, y, 0, 16 }, "^7" .. header))
 	y = y + 18
 	t_insert(controls, make("LabelControl", nil, { 0, y, 0, 14 }, "^8" .. A.status))
