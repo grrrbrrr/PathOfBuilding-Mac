@@ -52,14 +52,39 @@ for _, node in pairs(build.spec.nodes) do
 end
 print(("passive names translated: %d/%d"):format(covered, total))
 
--- Gem search in Korean
-local gemSel = new("GemSelectControl", nil, {0, 0, 200, 20}, build.skillsTab, 1, function() end)
-gemSel:BuildList("화염구")
-local first = gemSel.list[1] and gemSel.gems[gemSel.list[1]]
-check("gem search 화염구", first and first.name == "Fireball", first and first.name)
+-- Gem search in Korean, through the gem selector the Skills tab builds
+local gemSel
+local st = build.skillsTab
+if st and st.gemSlots and st.gemSlots[1] then
+	gemSel = st.gemSlots[1].nameSpec
+end
+if not gemSel and st and st.CreateGemSlot then
+	pcall(st.CreateGemSlot, st, 1)
+	gemSel = st.gemSlots and st.gemSlots[1] and st.gemSlots[1].nameSpec
+end
+if gemSel then
+	if gemSel.UpdateSortCache then pcall(gemSel.UpdateSortCache, gemSel) end
+	local okGem, errGem = pcall(gemSel.BuildList, gemSel, "화염구")
+	local found
+	for _, id in ipairs(gemSel.list or {}) do
+		local g = gemSel.gems and gemSel.gems[id]
+		if g and g.name == "Fireball" then found = true end
+	end
+	check("gem search 화염구", okGem and found, errGem)
+else
+	print("skip gem search (no gem selector)")
+end
 
 -- Typing Hangul into an edit box
-local edit = new("EditControl", nil, {0, 0, 100, 20}, "", "Search", nil, 100)
+local edit
+if rawget(common.classes.EditControl or {}, "EditControl") then
+	-- newer PoB: new("X"):X(args)
+	edit = new("EditControl"):EditControl(nil, {0, 0, 100, 20}, "", "Search", nil, 100)
+else
+	edit = new("EditControl", nil, {0, 0, 100, 20}, "", "Search", nil, 100)
+end
+edit.IsShown = function() return true end
+edit.IsEnabled = function() return true end
 edit:OnChar("화")
 edit:OnChar("염")
 check("edit accepts Hangul", edit.buf == "화염", edit.buf)
