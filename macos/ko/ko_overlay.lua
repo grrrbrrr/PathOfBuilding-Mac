@@ -223,6 +223,23 @@ translateCore = function(core, depth)
 			return kl .. sep .. (translateCore(rest, depth + 1) or rest)
 		end
 	end
+	-- "Support Gem II": tiered support gems
+	local base, roman = s_match(core, "^(.-) ([IVX]+)$")
+	if base and exact[base] then
+		return exact[base] .. " " .. roman
+	end
+	-- "A, B, C" lists (socket group summaries)
+	if s_find(core, ", ", 1, true) then
+		local out, any = {}, false
+		for part in (core .. ", "):gmatch("(.-), ") do
+			local t = translateCore(part, depth + 1)
+			if t then any = true end
+			t_insert(out, t or part)
+		end
+		if any then
+			return t_concat(out, ", ")
+		end
+	end
 	-- "Name (extra)"
 	local name, extra = s_match(core, "^(.-)%s+(%b())$")
 	if name and exact[name] then
@@ -383,8 +400,13 @@ local function installLateHooks()
 	if edit and not editHooked and rawget(edit, "Draw") then
 		editHooked = true
 		-- Text the user typed must be drawn as typed.
+		-- While the box has focus show exactly what is typed; otherwise show
+		-- the Korean name (gem slots, labels and prompts are edit boxes too).
 		wrapMethod(edit, "Draw", function(orig)
 			return function(self, ...)
+				if not self.hasFocus then
+					return orig(self, ...)
+				end
 				suppress = suppress + 1
 				local ok, err = pcall(orig, self, ...)
 				suppress = suppress - 1
