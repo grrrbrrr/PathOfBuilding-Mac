@@ -41,7 +41,7 @@ local t_concat, t_insert = table.concat, table.insert
 -- downloaded at startup into App Support, so translations follow game updates
 -- without reinstalling. The copy in the bundle is the fallback.
 local RAW_BASE = "https://raw.githubusercontent.com/grrrbrrr/PathOfBuilding-Mac/master/macos/ko/data/"
-local DATA_FILES = { "ko_names.lua", "ko_stats.lua", "ko_names_manual.lua", "ko_ui.lua", "ko_names_game.lua", "ko_stats_game.lua", "ko_trade_stats.lua" }
+local DATA_FILES = { "ko_names.lua", "ko_stats.lua", "ko_names_manual.lua", "ko_ui.lua", "ko_names_game.lua", "ko_stats_game.lua", "ko_trade_stats.lua", "passive_ids.lua" }
 local downloadDir = userDir and (userDir .. "/ko_data/")
 
 local function loadTable(path)
@@ -218,7 +218,7 @@ translateCore = function(core, depth)
 		if tpl then return fillTemplate(tpl, toks) end
 	else
 		local tpl = templates[core]
-		if tpl then return tpl end
+		if tpl then return (s_gsub(tpl, "{#%d+}", "#")) end
 	end
 	depth = depth or 0
 	if depth > 2 then return nil end
@@ -444,7 +444,7 @@ local function startDictionaryDownload()
 		local f = io.open(downloadDir .. "ko_overlay.lua", "wb")
 		if f then f:write(response.body) f:close() end
 	end)
-	for file, marker in pairs({ ["ko_advisor.lua"] = "PoBKoreanAdvisor", ["ko_coach.lua"] = "PoBKoreanCoach" }) do
+	for file, marker in pairs({ ["ko_advisor.lua"] = "PoBKoreanAdvisor", ["ko_coach.lua"] = "PoBKoreanCoach", ["ko_guide.lua"] = "PoBKoreanGuide" }) do
 		pcall(launch.DownloadPage, launch, "https://raw.githubusercontent.com/grrrbrrr/PathOfBuilding-Mac/master/macos/ko/" .. file, function(response, errMsg)
 			if errMsg or type(response) ~= "table" or type(response.body) ~= "string" then return end
 			if not loadstring(response.body) or not s_find(response.body, marker, 1, true) then return end
@@ -503,6 +503,7 @@ local function loadModuleFile(file)
 end
 local advisor = loadModuleFile("ko_advisor.lua")
 loadModuleFile("ko_coach.lua")
+loadModuleFile("ko_guide.lua")
 
 local function installLateHooks()
 	startDictionaryDownload()

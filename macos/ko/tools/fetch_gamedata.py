@@ -5,7 +5,7 @@ Runs in CI (needs network access to the PoE2 patch server and CDN) and uses
 the `pathofexile-dat` npm tool. Output: gamedata/tables/<Lang>/<Table>.json and
 gamedata/files/<path with @>. Writes a log to gamedata/fetch.log.
 """
-import json, os, re, socket, subprocess, sys, shutil
+import glob, json, os, re, socket, subprocess, sys, shutil
 
 OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "gamedata")
 os.makedirs(OUT, exist_ok=True)
@@ -80,6 +80,21 @@ def main():
     run_tool({"patch": ver, "files": [], "translations": ["English", "Korean"], "tables": TABLES}, work)
     if os.path.isdir(os.path.join(work, "tables")):
         shutil.copytree(os.path.join(work, "tables"), os.path.join(OUT, "tables"), dirs_exist_ok=True)
+    # Passive id ("spells18") -> tree node id, for in-game build planner files.
+    # Separate run so an unknown column name cannot break the text export.
+    for col in ("PassiveSkillGraphId", "PassiveSkillNodeId", "GraphId"):
+        idwork = os.path.join(OUT, "_work_ids_" + col)
+        run_tool({"patch": ver, "files": [], "translations": ["English"],
+                  "tables": [{"name": "PassiveSkills", "columns": ["Id", col]}]}, idwork)
+        got = glob.glob(os.path.join(idwork, "tables", "English", "PassiveSkills.json"))
+        if got:
+            rows = json.load(open(got[0], encoding="utf-8"))
+            if rows and isinstance(rows[0].get(col), int):
+                os.makedirs(os.path.join(OUT, "ids"), exist_ok=True)
+                json.dump({r["Id"]: r[col] for r in rows}, open(os.path.join(OUT, "ids", "passive_ids.json"), "w"))
+                log("passive ids via", col, len(rows))
+                break
+        log("passive ids: column", col, "not usable")
     # Stat description files, following includes
     files_out = os.path.join(OUT, "files"); os.makedirs(files_out, exist_ok=True)
     queue = ["Data/StatDescriptions/" + f for f in STAT_FILES]

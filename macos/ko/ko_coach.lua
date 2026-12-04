@@ -184,8 +184,11 @@ local function gatherContext(build)
 		end
 		t_insert(parts, t_concat(inv, "\n"))
 	end
+	local G = _G.PoBKoreanGuide
+	local gtext = G and G.group and G.ContextText and G.ContextText(build)
+	if gtext then t_insert(parts, gtext) end
 	local guide = C.GetGuide()
-	if guide then
+	if guide and not gtext then
 		t_insert(parts, "[GUIDE] 사용자가 따라가는 가이드: " .. guide .. "\n이 가이드의 단계(레벨링/초반 맵핑/후반)와 추천을 최우선 기준으로 삼고, web_search로 내용을 확인하라. 가이드와 현재 메타가 다르면 둘 다 짧게 언급하라.")
 	end
 	local league = adv and adv.lastChar and adv.lastChar.league
@@ -362,7 +365,7 @@ function C.OpenKeyPopup()
 	main:OpenPopup(560, 110, "AI 키 설정", controls, "save", "edit", "close")
 end
 
-function C.OpenGuidePopup()
+function C.OpenGuideUrlPopup()
 	local mk = getMake()
 	local controls = {}
 	t_insert(controls, mk("LabelControl", nil, { 0, 20, 0, 16 }, "^7따라가는 가이드 주소 (maxroll, mobalytics 등)"))
@@ -375,6 +378,11 @@ function C.OpenGuidePopup()
 	end)
 	controls.close = mk("ButtonControl", nil, { 60, 98, 100, 20 }, "취소", function() main:ClosePopup() end)
 	main:OpenPopup(660, 132, "가이드 설정", controls, "save", "edit", "close")
+end
+
+function C.OpenGuidePopup()
+	if _G.PoBKoreanGuide then return _G.PoBKoreanGuide.OpenPopup() end
+	return C.OpenGuideUrlPopup()
 end
 
 function C.OpenPopup()

@@ -153,6 +153,17 @@ if templates:
         for e in sorted(templates):
             f.write("{%s,%s},\n" % (lua_str(e), lua_str(templates[e])))
         f.write("}\n")
+ids_path = os.path.join(src, "ids", "passive_ids.json")
+if os.path.exists(ids_path):
+    ids = json.load(open(ids_path))
+    with open(os.path.join(out, "passive_ids.lua"), "w", encoding="utf-8") as f:
+        f.write(hdr + "-- passive id (build planner files) -> passive tree node id\nreturn {\n")
+        for k in sorted(ids):
+            f.write("[%s]=%d,\n" % (lua_str(k), ids[k]))
+        f.write("}\n")
+    report.append("passive ids: %d" % len(ids))
+else:
+    report.append("passive ids: MISSING")
 report.append("TOTAL names=%d templates=%d patch=%s" % (len(names), len(templates), patch))
 open(os.path.join(out, "gamedata_report.txt"), "w").write("\n".join(report) + "\n")
 print("\n".join(report))

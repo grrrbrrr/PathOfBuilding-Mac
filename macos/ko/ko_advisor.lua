@@ -508,9 +508,13 @@ local function ensureButton(build)
 	end)
 	c.koCoach = make("ButtonControl", { "LEFT", c.koAdvisor, "RIGHT" }, { 4, 0, 72, 20 }, function()
 		local C = _G.PoBKoreanCoach
-		return (C and C.running) and "^x8888FF코치..." or "코치"
+		return (C and C.running) and "^x8888FF코치..." or "가이드"
 	end, function()
-		if _G.PoBKoreanCoach then _G.PoBKoreanCoach.OpenDashboard() end
+		if _G.PoBKoreanGuide then
+			_G.PoBKoreanGuide.OpenPopup()
+		elseif _G.PoBKoreanCoach then
+			_G.PoBKoreanCoach.OpenDashboard()
+		end
 	end)
 end
 
@@ -522,6 +526,7 @@ local function tick()
 	end
 	if A.trq then pcall(A.trq.ProcessQueue, A.trq) end
 	if _G.PoBKoreanCoach then pcall(_G.PoBKoreanCoach.Tick) end
+	if _G.PoBKoreanGuide then pcall(_G.PoBKoreanGuide.Tick) end
 	if A.queue then
 		local ok, err = coroutine.resume(A.queue)
 		if not ok then
