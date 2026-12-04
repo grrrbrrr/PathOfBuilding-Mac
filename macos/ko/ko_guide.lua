@@ -1495,6 +1495,83 @@ function G.ContextText(build)
 	return t_concat(out, "\n")
 end
 
+-- ---------------------------------------------------------------- to-do rules
+-- "When X happens -> look at Y". The state the user last confirmed is kept;
+-- anything that changed since then becomes a to-do with the place to look.
+G.seen = nil
+local function snapshot(build)
+	local st = G.Stage(build)
+	local skills = {}
+	for _, e in ipairs(st and G.SkillsAt(build, st, charLevel(build)) or {}) do
+		t_insert(skills, e.name)
+		for _, sp in ipairs(e.supports) do t_insert(skills, sp.name) end
+	end
+	local C = _G.PoBKoreanCoach
+	local needs = {}
+	for _, n in ipairs(G.Needs(build)) do t_insert(needs, n.key) end
+	return { level = charLevel(build), stage = st and st.label, skills = skills, coach = C and C.updated,
+		needs = t_concat(needs, ","), filter = G.filterSig }
+end
+
+function G.Todos(build)
+	if not build or not G.group then return {} end
+	local cur = snapshot(build)
+	if not G.seen then
+		local raw = G._readSetting and G._readSetting("ko_guide_seen.txt")
+		G.seen = raw and require("dkjson").decode(raw) or cur
+	end
+	local seen, todo = G.seen, {}
+	local steps = G.Steps(build)
+	local nowSteps, attr = 0, nil
+	for _, s in ipairs(steps) do
+		if not s.node.alloc and s.now then nowSteps = nowSteps + 1 attr = attr or s.attr end
+	end
+	-- rule 1: points to spend -> tree tab
+	if nowSteps > 0 then
+		t_insert(todo, s_format("^x33FF77[트리]^7 패시브 %d개 찍기 — 트리 탭 초록 번호 순서대로%s", nowSteps, attr and (" (능력치는 " .. attr .. ")") or ""))
+	end
+	-- rule 2: guide stage changed -> respec + new sets
+	if seen.stage and cur.stage ~= seen.stage then
+		t_insert(todo, s_format("^xFFD700[단계]^7 가이드가 '%s' 단계로 넘어감 — 빨간 X 노드 리스펙, 가이드 트리·스킬 보기 확인", stageName(cur.stage or "")))
+	end
+	-- rule 3: new skills or supports for this level
+	local had = {}
+	for _, n in ipairs(seen.skills or {}) do had[n] = true end
+	local new = {}
+	for _, n in ipairs(cur.skills) do if not had[n] then had[n] = true t_insert(new, T(n)) end end
+	if #new > 0 and seen.level then
+		t_insert(todo, "^x1EC8C8[젬]^7 이 레벨에 새로 쓸 젬: " .. t_concat(new, ", ") .. " — 미가공 젬 나오면 이걸로")
+	end
+	-- rule 4: something is short -> target rolls
+	local plan = G.NeedPlan(build)
+	if #plan > 0 then
+		local e = plan[1]
+		local where = {}
+		for i, sl in ipairs(e.slots) do if i <= 2 then t_insert(where, T(sl.slot)) end end
+		t_insert(todo, s_format("^xFF9050[장비]^7 %s — %s에서 노리기 (목표 템 수치 화면에 부위별 수치)", e.need.text, #where > 0 and t_concat(where, ", ") or "레벨업·패시브"))
+	end
+	-- rule 5: level up since last check -> look at target rolls once
+	if seen.level and cur.level > seen.level then
+		t_insert(todo, s_format("^xFFD700[레벨 %d]^7 목표 템 수치가 올라갔어요 — 마을에서 '목표 템 수치'로 △·✗ 부위 확인", cur.level))
+	end
+	-- rule 6: new AI coaching
+	if cur.coach and cur.coach ~= seen.coach then
+		t_insert(todo, "^x8888FF[코치]^7 AI 코치 새 조언 (" .. tostring(cur.coach) .. ") — 'AI 코치' 버튼")
+	end
+	-- rule 7: filter changed
+	if cur.filter and seen.filter and cur.filter ~= seen.filter then
+		t_insert(todo, "^xE6C83C[필터]^7 필터가 새로 만들어짐 — 폰에 '저장할까요?' 오면 '응', 엑박에서 필터 다시 불러오기")
+	end
+	G.todoCount = #todo
+	return todo
+end
+
+function G.MarkSeen(build)
+	G.seen = snapshot(build)
+	if G._writeSetting then G._writeSetting("ko_guide_seen.txt", require("dkjson").encode(G.seen)) end
+	G.todoCount = 0
+end
+
 -- ---------------------------------------------------------------- panel
 
 local gemColor = { [1] = "^xE05030", [2] = "^x70FF70", [3] = "^x7070FF" }
@@ -1575,6 +1652,12 @@ local function panelLines(build)
 		if s.node.alloc then done = done + 1 elseif s.now then nowCount = nowCount + 1 end
 	end
 	add(s_format("^xFFD700레벨 %d ^7· 패시브 포인트 %d · 가이드 %d/%d 단계 찍음", lvl, availablePoints(build), done, #steps))
+	local okT, todos = pcall(G.Todos, build)
+	if okT and #todos > 0 then
+		add("^xFFD700지금 할 일 ^8(확인했으면 아래 '할 일 확인' 버튼)")
+		for _, t in ipairs(todos) do add("  " .. t) end
+		add("")
+	end
 	pcall(needLines, build, add, true)
 	local cfg = build.configTab and build.configTab.input
 	local pen = cfg and cfg.resistancePenalty
@@ -1736,6 +1819,9 @@ function G.OpenPopup()
 	controls.syncChar = mk("ButtonControl", nil, { -60, y, 220, 20 }, function()
 		return "갱신할 캐릭터: " .. tostring(G.SyncChar() or "선택 ▸")
 	end, function() G.NextSyncChar(build) end)
+	controls.seen = mk("ButtonControl", nil, { 350, y, 120, 20 }, function()
+		return (G.todoCount or 0) > 0 and s_format("^x33FF77할 일 확인 (%d)", G.todoCount) or "할 일 없음"
+	end, function() G.MarkSeen(build) reopen() end)
 	controls.syncNow = mk("ButtonControl", nil, { 150, y, 180, 20 }, function()
 		return G.syncStatus and G.syncStatus:find("중", 1, true) and "^x8888FF갱신 중..." or "지금 캐릭터 갱신"
 	end, function() G.SyncNow(build) end)
@@ -1746,7 +1832,7 @@ end
 -- Re-imports the chosen character (tree, jewels, items, skills) so level,
 -- guide stage and filter follow the game. Every 10 minutes when on, or on
 -- the remote command sync_char.
-local function readSetting(name)
+function G._readSetting(name)
 	if not userDir then return nil end
 	local f = io.open(userDir .. "/" .. name, "r")
 	if not f then return nil end
@@ -1754,19 +1840,19 @@ local function readSetting(name)
 	f:close()
 	return v
 end
-local function writeSetting(name, v)
+function G._writeSetting(name, v)
 	if not userDir then return end
 	local f = io.open(userDir .. "/" .. name, "w")
 	if f then f:write(v or "") f:close() end
 end
 
 G.syncInterval = 10 * 60
-function G.SyncChar() return G.syncCharName or readSetting("ko_sync_char.txt") end
+function G.SyncChar() return G.syncCharName or G._readSetting("ko_sync_char.txt") end
 function G.SyncOn()
-	if G.syncEnabled == nil then G.syncEnabled = readSetting("ko_sync_on.txt") == "1" end
+	if G.syncEnabled == nil then G.syncEnabled = G._readSetting("ko_sync_on.txt") == "1" end
 	return G.syncEnabled
 end
-function G.SetSyncOn(on) G.syncEnabled = on writeSetting("ko_sync_on.txt", on and "1" or "0") end
+function G.SetSyncOn(on) G.syncEnabled = on G._writeSetting("ko_sync_on.txt", on and "1" or "0") end
 
 -- cycle the character to sync through the Import tab's list
 function G.NextSyncChar(build)
@@ -1780,7 +1866,7 @@ function G.NextSyncChar(build)
 	for i, e in ipairs(cs.list) do if e.char and e.char.name == cur then idx = i end end
 	local e = cs.list[idx % #cs.list + 1]
 	G.syncCharName = e.char.name
-	writeSetting("ko_sync_char.txt", e.char.name)
+	G._writeSetting("ko_sync_char.txt", e.char.name)
 	G.status = s_format("자동 갱신 캐릭터: %s (Lv%s, %s)", e.char.name, tostring(e.char.level), tostring(e.char.league))
 end
 
@@ -1935,6 +2021,11 @@ function G.Tick()
 	pcall(hookTree)
 	pcall(pollRemote)
 	pcall(tickSync)
+	if os.clock() > (G.nextTodo or 0) then
+		G.nextTodo = os.clock() + 5
+		local b = currentBuild()
+		if b then pcall(G.Todos, b) end
+	end
 	-- Ctrl+G opens the guide window
 	local down = type(IsKeyDown) == "function" and IsKeyDown("CTRL") and IsKeyDown("g")
 	if down and not G.keyWasDown and main and #(main.popups or {}) == 0 and currentBuild() then

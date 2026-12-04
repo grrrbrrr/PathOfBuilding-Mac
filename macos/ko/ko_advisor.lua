@@ -703,7 +703,10 @@ local function ensureButton(build)
 	end)
 	c.koCoach = make("ButtonControl", { "LEFT", c.koAdvisor, "RIGHT" }, { 4, 0, 72, 20 }, function()
 		local C = _G.PoBKoreanCoach
-		return (C and C.running) and "^x8888FF코치..." or "가이드"
+		if C and C.running then return "^x8888FF코치..." end
+		local G = _G.PoBKoreanGuide
+		local n = G and G.todoCount or 0
+		return n > 0 and s_format("^x33FF77가이드 ●%d", n) or "가이드"
 	end, function()
 		if _G.PoBKoreanGuide then
 			_G.PoBKoreanGuide.OpenPopup()
