@@ -510,7 +510,7 @@ local function ensureButton(build)
 		local C = _G.PoBKoreanCoach
 		return (C and C.running) and "^x8888FF코치..." or "코치"
 	end, function()
-		if _G.PoBKoreanCoach then _G.PoBKoreanCoach.OpenPopup() end
+		if _G.PoBKoreanCoach then _G.PoBKoreanCoach.OpenDashboard() end
 	end)
 end
 
@@ -548,6 +548,7 @@ A.itemFromApi = itemFromApi
 A.scoreChange = scoreChange
 A.buildQuery = buildQuery
 A.finalVerdict = finalVerdict
+A.candidateSlots = candidateSlots
 
 -- main.onFrameFuncs exists once Main has initialised; hook lazily.
 function A.install()

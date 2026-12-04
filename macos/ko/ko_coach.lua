@@ -181,23 +181,22 @@ end
 
 local SYSTEM = [[너는 Path of Exile 2 전문 육성 코치다. 사용자는 엑스박스(크로스플레이)로 한국어 클라이언트를 쓴다.
 사용자의 현재 캐릭터, 목표 빌드, 가방 템 판정(PoB 계산 결과)을 받는다.
-반드시 web_search로 현재 리그의 메타(poe.ninja 빌드 통계), 해당 빌드/스킬의 최신 가이드(maxroll, mobalytics 등), 주요 템·재료 시세를 확인한 뒤 답하라. 기억에만 의존해 수치나 시세를 지어내지 마라. 확인 못 한 것은 "확인 필요"라고 적어라.
-게임 용어는 한국어 클라이언트 공식 용어를 쓰고, 처음 나올 때만 영어 원문을 괄호로 붙여라.
-아래 형식 그대로, 전체 1000단어 이내, 각 항목은 짧은 불릿으로 답하라:
-
-## 지금 할 일
-(가장 중요한 3가지, 순서대로)
-## 패시브
-(다음에 찍을 노드를 순서대로, "여기까지 찍고 멈추세요" 지점 포함)
-## 스킬·보조 젬
-(메인 스킬별로 초반/중반/후반 보조 젬 조합, 지금 살 젬)
-## 장비
-(사세요: 템·예상 가격 / 잠깐 끼세요 / 모으세요 / 파세요 / 버리세요)
-## 파밍
-(어디서 무엇을 목표로 사냥, 그에 맞는 세팅, 경로석 등급, 아틀라스 패시브, 서판 운용)
-## 돈 벌기
-(지금 캐릭터로 가능한 수익 루트와 예상 수익)
-]]
+반드시 web_search로 현재 리그 메타(poe.ninja 빌드 통계), 해당 빌드/스킬의 최신 가이드(maxroll, mobalytics 등), 주요 템·재료 시세를 확인한 뒤 답하라. 수치나 시세를 지어내지 말고, 확인 못 한 값은 "확인 필요"라고 적어라.
+결과는 PoB 화면에 그림으로 표시된다. 아래 JSON 하나만 출력하라 (설명 문장, 코드 펜스 없이).
+- 노드·스킬·젬·아이템 이름 필드(node, skill, supports, item)는 게임의 영어 원문 이름을 정확히 쓴다 (PoB가 찾아서 한국어로 표시한다).
+- 나머지 설명 필드는 한국어 클라이언트 공식 용어로 짧게 쓴다.
+{
+ "todo": ["지금 할 일 1", "2", "3"],
+ "passives": {"next": [{"node": "English node name", "why": "짧은 이유"}], "stop": "여기까지 찍고 멈출 지점 설명"},
+ "skills": [{"skill": "English active gem name", "role": "주력/이동/버프 등",
+             "early": ["English support"], "mid": ["..."], "late": ["..."], "note": "짧게"}],
+ "buy": [{"item": "English item or base name", "price": "예: 엑잘 5", "why": "짧게"}],
+ "equip": [{"item": "가방 템 이름", "slot": "슬롯", "why": "짧게"}],
+ "collect": ["지금 모아둘 템/재료"], "sell": ["팔 것: 가격"], "trash": ["버릴 것"],
+ "farming": {"where": "", "target": "", "setup": "", "waystone": "", "atlas": "", "tablets": ""},
+ "money": ["수익 루트: 예상 수익"]
+}
+passives.next 는 지금 바로 찍을 순서대로 최대 15개, 이미 찍은 노드는 제외한다.]]
 
 -- ---------------------------------------------------------------- API call
 
@@ -275,6 +274,11 @@ function C.Run(reason)
 			return
 		end
 		C.text = extractText(resp)
+		C.plan = C.ParsePlan(C.text)
+		if C.plan then
+			writeFile("ko_coach_plan.json", require("dkjson").encode(C.plan))
+			C.ApplyAsSets()
+		end
 		C.page = 1
 		C.updated = os.date("%m/%d %H:%M")
 		C.status = s_format("%s 갱신 (%s) · 이번 달 $%.2f / $%.0f", C.updated, reason or "수동", C.Spent(), C.budget)
@@ -383,8 +387,432 @@ function C.OpenPopup()
 	main:OpenPopup(WIDTH, y + 34, s_format("육성 코치  (%d/%d)", C.page, pages), controls, nil, nil, "close")
 end
 
+-- ---------------------------------------------------------------- visual plan
+
+function C.ParsePlan(text)
+	if type(text) ~= "string" then return nil end
+	local js = text:match("(%b{})")
+	if not js then return nil end
+	local plan = require("dkjson").decode(js)
+	return type(plan) == "table" and plan or nil
+end
+
+local function T(s) return (_G.PoBKorean and _G.PoBKorean.translate(s)) or s end
+
+-- English or Korean node name -> node ids in the current tree (unallocated first)
+local function findNodes(spec, name)
+	if not spec or type(name) ~= "string" then return {} end
+	local want = name:lower():gsub("^%s+", ""):gsub("%s+$", "")
+	local hits = {}
+	for id, node in pairs(spec.nodes) do
+		local dn = node.dn and node.dn:lower()
+		if dn and (dn == want or (T(node.dn) or ""):lower() == want) then
+			t_insert(hits, node)
+		end
+	end
+	table.sort(hits, function(a, b)
+		if (a.alloc and 1 or 0) ~= (b.alloc and 1 or 0) then return not a.alloc end
+		return (a.pathDist or 999) < (b.pathDist or 999)
+	end)
+	return hits
+end
+
+-- Ordered recommended nodes: { node, order, why }
+function C.PlanNodes(build)
+	local out = {}
+	local plan = C.plan
+	if not plan or not plan.passives or type(plan.passives.next) ~= "table" or not build or not build.spec then return out end
+	local used = {}
+	for i, entry in ipairs(plan.passives.next) do
+		local name = type(entry) == "table" and entry.node or entry
+		for _, node in ipairs(findNodes(build.spec, name)) do
+			if not used[node.id] and not node.alloc then
+				used[node.id] = true
+				t_insert(out, { node = node, order = i, why = type(entry) == "table" and entry.why or nil })
+				break
+			end
+		end
+	end
+	return out
+end
+
+C.showOnTree = true
+
+-- Numbered badges on the passive tree for the recommended nodes.
+local function hookTree()
+	if C.treeHooked or type(common) ~= "table" or not common.classes then return end
+	local cls = common.classes.PassiveTreeView
+	if not cls or not rawget(cls, "Draw") then return end
+	C.treeHooked = true
+	local orig = cls.Draw
+	cls.Draw = function(self, build, viewPort, inputEvents, ...)
+		local res = { orig(self, build, viewPort, inputEvents, ...) }
+		if C.showOnTree and C.plan and build and build.spec and build.spec.tree then
+			local ok, err = pcall(function()
+				local tree = build.spec.tree
+				local scale = m_min(viewPort.width, viewPort.height) / tree.size * self.zoom
+				local offX = self.zoomX + viewPort.x + viewPort.width / 2
+				local offY = self.zoomY + viewPort.y + viewPort.height / 2
+				SetDrawLayer(nil, 95)
+				for _, rec in ipairs(C.PlanNodes(build)) do
+					local node = rec.node
+					if node.x and node.y then
+						local x, y = node.x * scale + offX, node.y * scale + offY
+						if x > viewPort.x and x < viewPort.x + viewPort.width and y > viewPort.y and y < viewPort.y + viewPort.height then
+							local r = m_max(10, 60 * scale / self.zoom ^ 0.2)
+							SetDrawColor(0.1, 1, 0.4, 0.9)
+							DrawImage(nil, x - r, y - r, r * 2, 3)
+							DrawImage(nil, x - r, y + r - 3, r * 2, 3)
+							DrawImage(nil, x - r, y - r, 3, r * 2)
+							DrawImage(nil, x + r - 3, y - r, 3, r * 2)
+							SetDrawColor(0, 0, 0, 0.85)
+							DrawImage(nil, x + r - 4, y - r - 6, 26, 20)
+							DrawString(x + r + 9, y - r - 5, "CENTER_X", 18, "VAR BOLD", "^x33FF77" .. rec.order)
+						end
+					end
+				end
+				SetDrawColor(1, 1, 1)
+			end)
+			if not ok then C.status = "트리 표시 오류: " .. tostring(err) end
+		end
+		return unpack(res)
+	end
+end
+
+-- Recommended node tooltip hint
+local gemColorCode = { [1] = "^xE05030", [2] = "^x70FF70", [3] = "^x7070FF" }
+local function gemChip(build, name)
+	if type(name) ~= "string" or name == "" then return nil end
+	local col = "^7"
+	local data = build and build.data
+	if data and data.gemForBaseName then
+		local id = data.gemForBaseName[name:lower()] or data.gemForBaseName[(name .. " support"):lower()]
+		local g = id and data.gems and data.gems[id]
+		local c = g and g.grantedEffect and g.grantedEffect.color
+		if c and gemColorCode[c] then col = gemColorCode[c] end
+	end
+	return col .. T(name) .. "^7"
+end
+
+-- ---------------------------------------------------------------- PoB-native sets
+-- The plan is materialised as PoB tree / skill / item sets titled "AI 추천 …",
+-- so it can be browsed with PoB's own Tree, Skills and Items tabs (and their
+-- set dropdowns) exactly like any imported build. The user's own sets stay
+-- active; buttons switch views and back.
+
+local AI_PREFIX = "AI 추천"
+
+local function isAI(title) return type(title) == "string" and title:sub(1, #AI_PREFIX) == AI_PREFIX end
+
+local function removeAISpecs(tt)
+	for i = #tt.specList, 1, -1 do
+		if isAI(tt.specList[i].title) and i ~= tt.activeSpec then
+			table.remove(tt.specList, i)
+			if tt.activeSpec > i then tt.activeSpec = tt.activeSpec - 1 end
+		end
+	end
+end
+
+local function applyTree(build, plan)
+	local tt = build.treeTab
+	local cur = build.spec
+	if not tt or not cur then return nil end
+	removeAISpecs(tt)
+	local spec = getMake()("PassiveSpec", build, cur.treeVersion)
+	spec.title = AI_PREFIX .. " 트리 · " .. os.date("%m/%d %H:%M")
+	spec.jewels = copyTable(cur.jewels or {})
+	spec:RestoreUndoState(cur:CreateUndoState())
+	if spec.BuildClusterJewelGraphs then spec:BuildClusterJewelGraphs() end
+	local done = 0
+	for _, entry in ipairs((plan.passives and plan.passives.next) or {}) do
+		local name = type(entry) == "table" and entry.node or entry
+		spec:BuildAllDependsAndPaths()
+		for _, node in ipairs(findNodes(spec, name)) do
+			if not node.alloc and node.path then
+				spec:AllocNode(node)
+				done = done + 1
+				break
+			end
+		end
+	end
+	spec:BuildAllDependsAndPaths()
+	t_insert(tt.specList, spec)
+	return #tt.specList, done
+end
+
+local function applySkills(build, plan)
+	local st = build.skillsTab
+	if not st or not st.skillSets then return {} end
+	-- drop previous AI skill sets
+	for i = #st.skillSetOrderList, 1, -1 do
+		local id = st.skillSetOrderList[i]
+		if id ~= st.activeSkillSetId and st.skillSets[id] and isAI(st.skillSets[id].title) then
+			st:DeleteSkillSet(id, i)
+		end
+	end
+	local origId = st.activeSkillSetId
+	local created = {}
+	for _, stage in ipairs({ { "early", "초반" }, { "mid", "중반" }, { "late", "후반" } }) do
+		local any = false
+		for _, sk in ipairs(plan.skills or {}) do
+			if type(sk[stage[1]]) == "table" and #sk[stage[1]] > 0 then any = true end
+		end
+		if any then
+			local set = st:NewSkillSet(nil, AI_PREFIX .. " 스킬 · " .. stage[2])
+			st:SetActiveSkillSet(set.id)
+			for _, sk in ipairs(plan.skills or {}) do
+				if type(sk.skill) == "string" then
+					local lines = { "Label: " .. AI_PREFIX .. " " .. stage[2] }
+					t_insert(lines, s_format("%s %d/0 1", sk.skill, 20))
+					for _, sup in ipairs(sk[stage[1]] or {}) do
+						if type(sup) == "string" then t_insert(lines, s_format("%s %d/0 1", sup, 20)) end
+					end
+					pcall(st.PasteSocketGroup, st, t_concat(lines, "\n"))
+				end
+			end
+			t_insert(created, { id = set.id, stage = stage[2] })
+		end
+	end
+	st:SetActiveSkillSet(origId)
+	return created
+end
+
+local function findUnique(name)
+	local db = main.uniqueDB and main.uniqueDB.list
+	if not db or type(name) ~= "string" then return nil end
+	local want = name:lower()
+	for fullName, item in pairs(db) do
+		local title = (item.title or fullName):lower()
+		if title == want or fullName:lower() == want then return item end
+	end
+end
+
+local function applyItems(build, plan)
+	local it = build.itemsTab
+	if not it or not it.itemSets then return nil, 0 end
+	for i = #it.itemSetOrderList, 1, -1 do
+		local id = it.itemSetOrderList[i]
+		if id ~= it.activeItemSetId and it.itemSets[id] and isAI(it.itemSets[id].title) then
+			it:DeleteItemSet(id, i)
+		end
+	end
+	local set = it:CopyItemSet(it.activeItemSetId, AI_PREFIX .. " 장비")
+	local placed = 0
+	local adv = _G.PoBKoreanAdvisor
+	local function place(item, slotName)
+		if not item then return end
+		local copy = getMake()("Item", item.raw or item:BuildRaw())
+		if copy.BuildModList then copy:BuildModList() end
+		it:AddItem(copy, true)
+		local slots = {}
+		if slotName and set[slotName] then
+			slots = { slotName }
+		elseif adv and adv.candidateSlots then
+			slots = adv.candidateSlots(build, copy)
+		end
+		if slots[1] and set[slots[1]] then
+			set[slots[1]].selItemId = copy.id
+			placed = placed + 1
+		end
+	end
+	for _, b in ipairs(plan.buy or {}) do
+		place(findUnique(b.item), nil)
+	end
+	-- inventory items the coach or the advisor says to equip
+	if adv and adv.results then
+		for _, row in ipairs(adv.results) do
+			if adv.finalVerdict(row) == "EQUIP" and row.slot then place(row.item, row.slot) end
+		end
+	end
+	return set.id, placed
+end
+
+function C.ApplyAsSets()
+	local build = main and main.modes and main.modes.BUILD
+	if not build or not C.plan then return end
+	local ok, err = pcall(function()
+		C.aiSpec, C.aiNodes = applyTree(build, C.plan)
+		C.aiSkillSets = applySkills(build, C.plan)
+		C.aiItemSet, C.aiItems = applyItems(build, C.plan)
+	end)
+	if not ok then C.status = "PoB 세트 생성 오류: " .. tostring(err) end
+	build.buildFlag = true
+end
+
+local saved
+local function remember(build)
+	if saved then return end
+	saved = { spec = build.treeTab.activeSpec, skills = build.skillsTab.activeSkillSetId, items = build.itemsTab.activeItemSetId }
+end
+
+function C.ShowAI(kind, stageIdx)
+	local build = main and main.modes and main.modes.BUILD
+	if not build then return end
+	remember(build)
+	main:ClosePopup()
+	if kind == "TREE" and C.aiSpec then
+		build.treeTab:SetActiveSpec(C.aiSpec)
+		build.viewMode = "TREE"
+	elseif kind == "SKILLS" and C.aiSkillSets and C.aiSkillSets[stageIdx or 1] then
+		build.skillsTab:SetActiveSkillSet(C.aiSkillSets[stageIdx or 1].id)
+		build.viewMode = "SKILLS"
+	elseif kind == "ITEMS" and C.aiItemSet then
+		build.itemsTab:SetActiveItemSet(C.aiItemSet)
+		build.viewMode = "ITEMS"
+	end
+	build.buildFlag = true
+end
+
+function C.ShowMine()
+	local build = main and main.modes and main.modes.BUILD
+	if not build or not saved then return end
+	main:ClosePopup()
+	pcall(function()
+		build.treeTab:SetActiveSpec(saved.spec)
+		build.skillsTab:SetActiveSkillSet(saved.skills)
+		build.itemsTab:SetActiveItemSet(saved.items)
+	end)
+	saved = nil
+	build.buildFlag = true
+end
+
+local SECTIONS = { "요약", "패시브", "스킬·젬", "장비", "파밍·돈" }
+C.section = 1
+
+local function sectionLines(build, idx)
+	local p = C.plan or {}
+	local L = {}
+	local function add(s) t_insert(L, s) end
+	if idx == 1 then
+		add("^xFFD700지금 할 일")
+		for i, s in ipairs(p.todo or {}) do add(s_format("^x33FF77%d. ^7%s", i, tostring(s))) end
+		add("")
+		local nodes = C.PlanNodes(build)
+		add(s_format("^xFFD700다음 패시브 ^7%d개 (트리에 초록 번호로 표시)", #nodes))
+		local names = {}
+		for i, rec in ipairs(nodes) do if i <= 6 then t_insert(names, s_format("%d.%s", rec.order, T(rec.node.dn))) end end
+		add("^7" .. t_concat(names, "  "))
+		add("")
+		add("^xFFD700주력 스킬")
+		for i, sk in ipairs(p.skills or {}) do
+			if i > 3 then break end
+			local sup = {}
+			for _, n in ipairs(sk.mid or sk.early or {}) do t_insert(sup, gemChip(build, n)) end
+			add(s_format("%s ^8(%s)^7  + %s", gemChip(build, sk.skill) or "?", tostring(sk.role or ""), t_concat(sup, ", ")))
+		end
+		add("")
+		add("^xFFD700사세요")
+		for i, b in ipairs(p.buy or {}) do if i <= 3 then add(s_format("^xFFD700· ^7%s  ^xFFD700%s", T(b.item or "?"), tostring(b.price or ""))) end end
+	elseif idx == 2 then
+		local nodes = C.PlanNodes(build)
+		add("^xFFD700추천 순서 ^8(트리 탭에서 초록 번호로 보여요)")
+		for _, rec in ipairs(nodes) do
+			add(s_format("^x33FF77%2d ^7%s  ^8%s", rec.order, T(rec.node.dn), tostring(rec.why or "")))
+		end
+		if #nodes == 0 then add("^8트리에서 찾은 추천 노드가 없어요") end
+		add("")
+		add("^xFFD700멈추는 지점")
+		add("^7" .. tostring(p.passives and p.passives.stop or "-"))
+	elseif idx == 3 then
+		for _, sk in ipairs(p.skills or {}) do
+			add(s_format("%s ^8%s", gemChip(build, sk.skill) or "?", tostring(sk.role or "")))
+			for _, st in ipairs({ { "early", "초반" }, { "mid", "중반" }, { "late", "후반" } }) do
+				local chips = {}
+				for _, n in ipairs(sk[st[1]] or {}) do t_insert(chips, gemChip(build, n)) end
+				if #chips > 0 then add(s_format("   ^8%s ^7%s", st[2], t_concat(chips, "  "))) end
+			end
+			if sk.note then add("   ^8" .. tostring(sk.note)) end
+			add("")
+		end
+	elseif idx == 4 then
+		local function list(title, col, items, fmt)
+			if not items or #items == 0 then return end
+			add(col .. title)
+			for _, it in ipairs(items) do add("^7· " .. fmt(it)) end
+			add("")
+		end
+		list("사세요", "^xFFD700", p.buy, function(b) return s_format("%s  ^xFFD700%s  ^8%s", T(b.item or "?"), tostring(b.price or ""), tostring(b.why or "")) end)
+		list("잠깐 끼세요", "^x33FF77", p.equip, function(e) return s_format("%s ^8(%s) %s", T(e.item or "?"), T(e.slot or ""), tostring(e.why or "")) end)
+		list("모으세요", "^x70C0FF", p.collect, function(x) return T(tostring(x)) end)
+		list("파세요", "^xFFD700", p.sell, function(x) return T(tostring(x)) end)
+		list("버리세요", "^x999999", p.trash, function(x) return T(tostring(x)) end)
+	else
+		local f = p.farming or {}
+		for _, kv in ipairs({ { "where", "어디서" }, { "target", "목표" }, { "setup", "세팅" }, { "waystone", "경로석" }, { "atlas", "아틀라스" }, { "tablets", "서판" } }) do
+			if f[kv[1]] and f[kv[1]] ~= "" then
+				add("^xFFD700" .. kv[2])
+				add("^7" .. tostring(f[kv[1]]))
+			end
+		end
+		add("")
+		add("^xFFD700돈 벌기")
+		for _, m in ipairs(p.money or {}) do add("^7· " .. tostring(m)) end
+	end
+	return L
+end
+
+function C.OpenDashboard()
+	local mk = getMake()
+	local build = main and main.modes and main.modes.BUILD
+	if not C.plan then
+		local js = readFile("ko_coach_plan.json")
+		C.plan = js and require("dkjson").decode(js) or nil
+		if C.plan and not C.aiSpec then C.ApplyAsSets() end
+	end
+	if not C.plan then
+		return C.OpenPopup() -- text view / first run
+	end
+	local controls = {}
+	local function reopen() main:ClosePopup() C.OpenDashboard() end
+	for i, name in ipairs(SECTIONS) do
+		local b = mk("ButtonControl", { "TOPLEFT", nil, "TOPLEFT" }, { 20 + (i - 1) * 112, 22, 106, 22 }, name, function() C.section = i reopen() end)
+		b.locked = function() return C.section == i end
+		controls["tab" .. i] = b
+	end
+	t_insert(controls, mk("LabelControl", { "TOPLEFT", nil, "TOPLEFT" }, { 20, 52, 0, 14 }, function()
+		return "^8" .. (C.status ~= "" and C.status or s_format("이번 달 $%.2f / $%.0f", C.Spent(), C.budget))
+	end))
+	local y = 74
+	local lines = {}
+	for _, raw in ipairs(sectionLines(build, C.section)) do
+		for _, w in ipairs(wrap(raw)) do t_insert(lines, w) end
+	end
+	for i = 1, m_min(#lines, 34) do
+		t_insert(controls, mk("LabelControl", { "TOPLEFT", nil, "TOPLEFT" }, { 20, y, 0, 16 }, lines[i]))
+		y = y + 18
+	end
+	y = y + 12
+	-- PoB-native views of the AI plan
+	controls.viewTree = mk("ButtonControl", nil, { -300, y, 130, 22 }, "AI 트리 보기", function() C.ShowAI("TREE") end)
+	controls.viewTree.enabled = function() return C.aiSpec ~= nil end
+	controls.viewSkill = mk("ButtonControl", nil, { -160, y, 130, 22 }, "AI 스킬 보기", function() C.ShowAI("SKILLS", C.section == 3 and 2 or 1) end)
+	controls.viewSkill.enabled = function() return C.aiSkillSets ~= nil and #C.aiSkillSets > 0 end
+	controls.viewItems = mk("ButtonControl", nil, { -20, y, 130, 22 }, "AI 장비 보기", function() C.ShowAI("ITEMS") end)
+	controls.viewItems.enabled = function() return C.aiItemSet ~= nil end
+	controls.mine = mk("ButtonControl", nil, { 140, y, 150, 22 }, "내 세트로 돌아가기", function() C.ShowMine() end)
+	controls.mine.enabled = function() return saved ~= nil end
+	y = y + 30
+	controls.tree = mk("ButtonControl", nil, { -300, y, 130, 20 }, function()
+		return C.showOnTree and "트리 표시: 켜짐" or "트리 표시: 꺼짐"
+	end, function()
+		C.showOnTree = not C.showOnTree
+		if C.showOnTree and build then build.viewMode = "TREE" main:ClosePopup() end
+	end)
+	controls.run = mk("ButtonControl", nil, { -150, y, 110, 20 }, function()
+		return C.running and "코칭 중..." or "다시 코칭"
+	end, function() C.Run("수동") end)
+	controls.auto = mk("ButtonControl", nil, { -20, y, 130, 20 }, function()
+		return C.auto and "자동 코칭: 켜짐" or "자동 코칭: 꺼짐"
+	end, function() C.auto = not C.auto end)
+	controls.key = mk("ButtonControl", nil, { 110, y, 80, 20 }, "키 설정", function() main:ClosePopup() C.OpenKeyPopup() end)
+	controls.text = mk("ButtonControl", nil, { 200, y, 80, 20 }, "원문", function() main:ClosePopup() C.OpenPopup() end)
+	controls.close = mk("ButtonControl", nil, { 290, y, 80, 20 }, "닫기", function() main:ClosePopup() end)
+	main:OpenPopup(WIDTH, y + 34, "육성 코치" .. (C.updated and (" · " .. C.updated) or ""), controls, nil, nil, "close")
+end
+
 -- Automatic runs: on level-up (rate limited) and every couple of hours.
 function C.Tick()
+	pcall(hookTree)
 	if not C.auto or C.running or not C.GetKey() then return end
 	local build = main and main.modes and main.modes.BUILD
 	if not build then return end
