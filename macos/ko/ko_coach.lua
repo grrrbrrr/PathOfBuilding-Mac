@@ -300,6 +300,12 @@ function C.Run(reason)
 		C.updated = os.date("%m/%d %H:%M")
 		C.status = s_format("%s 갱신 (%s) · 이번 달 $%.2f / $%.0f", C.updated, reason or "수동", C.Spent(), C.budget)
 		writeFile("ko_coach_last.txt", C.updated .. "\n" .. C.text)
+		-- the coach window that was open while waiting shows the result now
+		local top = main and main.popups and main.popups[1]
+		if top and type(top.title) == "string" and top.title:find("육성 코치", 1, true) then
+			main:ClosePopup()
+			pcall(C.OpenDashboard)
+		end
 	end, { header = header, body = requestBody(model, context) })
 end
 
