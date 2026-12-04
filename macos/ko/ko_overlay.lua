@@ -239,6 +239,16 @@ translateCore = function(core, depth)
 			return kl .. sep .. (translateCore(rest, depth + 1) or rest)
 		end
 	end
+	-- stat change lines: "+12 Intelligence", "-100 Total Spirit (-50.0%)"
+	local num, statLabel, paren = s_match(core, "^([%+%-][%d%.,]+%%?) ([%a][%a%s']-)(%s*%b())$")
+	if not num then
+		num, statLabel = s_match(core, "^([%+%-][%d%.,]+%%?) ([%a][%a%s']-)$")
+		paren = ""
+	end
+	if num and statLabel then
+		local kl = exact[statLabel] or exact[statLabel .. ":"]
+		if kl then return (s_gsub(kl, ":$", "")) .. " " .. num .. paren end
+	end
 	-- "Support Gem II": tiered support gems
 	local base, roman = s_match(core, "^(.-) ([IVX]+)$")
 	if base and exact[base] then
