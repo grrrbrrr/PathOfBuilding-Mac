@@ -420,11 +420,20 @@ function G.GearAt(stage, lvl)
 			local lines = {}
 			for l in (txt .. "\n"):gmatch("([^\n]*)\n") do t_insert(lines, l) end
 			local base = (lines[1] or ""):gsub("%s*%(%a+/?%a*%s*Base%)", ""):gsub("^%s+", ""):gsub("%s+$", "")
+			local STATID = {
+				["base_fire_damage_resistance_%"] = "+#% to Fire Resistance", ["base_cold_damage_resistance_%"] = "+#% to Cold Resistance",
+				["base_lightning_damage_resistance_%"] = "+#% to Lightning Resistance", ["base_chaos_damage_resistance_%"] = "+#% to Chaos Resistance",
+				["base_maximum_life"] = "+# to maximum Life", ["base_maximum_mana"] = "+# to maximum Mana", ["base_maximum_energy_shield"] = "+# to maximum Energy Shield",
+				["base_spirit"] = "+# to Spirit", ["additional_strength"] = "+# to Strength", ["additional_dexterity"] = "+# to Dexterity",
+				["additional_intelligence"] = "+# to Intelligence", ["base_movement_velocity_+%"] = "#% increased Movement Speed",
+			}
 			local prio, inPrio = {}, false
 			for i = 2, #lines do
 				local l = lines[i]
 				if l:find("Stat Priority", 1, true) then inPrio = true
-				elseif inPrio and l:match("^%d+%.%s") then t_insert(prio, (l:gsub("^%d+%.%s*", ""):gsub("^Pseudo%s+", ""):gsub("%s*%(local%)%s*$", "")))
+				elseif inPrio and l:match("^%d+%.%s") then
+					local txt = l:gsub("^%d+%.%s*", ""):gsub("^Pseudo%s+", ""):gsub("%s*%(local%)%s*$", "")
+					t_insert(prio, STATID[txt] or txt)
 				end
 			end
 			t_insert(out, { slot = slotName(g), base = base, unique = g.unique_name, priority = prio })
@@ -1396,7 +1405,7 @@ local function hookTree()
 		local res = { orig(self, build, viewPort, inputEvents, ...) }
 		if G.showOnTree and G.group and build and build.spec and build.spec.tree then
 			local ok, err = pcall(function()
-				local steps = G.Steps(build)
+				local steps = G.WithAutoStage(G.Steps, build)
 				if #steps == 0 then return end
 				local tree = build.spec.tree
 				local scale = m_min(viewPort.width, viewPort.height) / tree.size * self.zoom
@@ -1431,7 +1440,7 @@ local function hookTree()
 						end
 					end
 				end
-				for _, node in ipairs(G.OffGuide(build)) do badge(node, "X", 1, 0.25, 0.25, "^xFF5050") end
+				for _, node in ipairs(G.WithAutoStage(G.OffGuide, build)) do badge(node, "X", 1, 0.25, 0.25, "^xFF5050") end
 				SetDrawColor(1, 1, 1)
 			end)
 			if not ok then G.status = "트리 표시 오류: " .. tostring(err) end
@@ -1813,6 +1822,12 @@ local function panelLines(build)
 	if not loadPassiveIds() then
 		add("^xFF9050패시브 ID 데이터를 아직 못 받았어요. 잠시 후 다시 열어보세요.")
 	end
+	if viewLevel(build, stage) ~= lvl then
+		add(s_format("^x8888FF미리보기: %s 단계 (레벨 %d부터) ^8— 패시브 %d단계, '가이드 트리 보기'로 모양 확인. 지금 찍을 노드는 '레벨 자동'에서 보여요.", stageName(stage.label), stage.startLevel, #stage.passives))
+		add("")
+		goto skipPassives
+	end
+	do
 	local total, done, nowCount = 0, 0, 0
 	for _, s in ipairs(steps) do
 		if s.step then total = m_max(total, s.step) end
@@ -1857,6 +1872,8 @@ local function panelLines(build)
 	end
 	if missing and missing > 0 then add(s_format("^8트리에서 못 찾은 가이드 노드 %d개 (버전 차이)", missing)) end
 	add("")
+	end
+	::skipPassives::
 	local vlvl = viewLevel(build, stage)
 	add(vlvl ~= lvl and s_format("^xFFD700%s 단계 스킬 ^8(레벨 %d 기준 미리보기)", stageName(stage.label), vlvl) or "^xFFD700지금 쓸 스킬 ^8(젬 레벨은 대략값)")
 	for _, e in ipairs(G.SkillsAt(build, stage, vlvl)) do
