@@ -107,7 +107,6 @@ local function loadDictionaries()
 			addExact(en, ko, true)
 		end
 	end
-end
 	for en, ko in pairs(loadData("ko_names_manual.lua")) do addExact(en, ko, true) end
 	for en, ko in pairs(loadData("ko_names.lua")) do addExact(en, ko, true) end
 	for _, pair in ipairs(loadData("ko_stats.lua")) do addTemplate(pair[1], pair[2], true) end
