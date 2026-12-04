@@ -500,8 +500,8 @@ end
 local function ensureButton(build)
 	local c = build.controls
 	if not c or c.koAdvisor or not c.modeCompare then return end
-	c.koAdvisor = make("ButtonControl", { "LEFT", c.modeCompare, "RIGHT" }, { 4, 0, 100, 20 }, function()
-		if A.newCount > 0 then return s_format("^x33FF77추천 (%d)", A.newCount) end
+	c.koAdvisor = make("ButtonControl", { "LEFT", c.modeCompare, "RIGHT" }, { 4, 0, 72, 20 }, function()
+		if A.newCount > 0 then return s_format("^x33FF77추천 %d", A.newCount) end
 		return "추천"
 	end, function()
 		A.OpenPopup()

@@ -1,6 +1,9 @@
 -- PoB UI strings (English -> Korean), hand translated using the game's Korean terms.
 -- A "#" stands for a number (or a literal "#" in the label). Game names in ko_names.lua take priority.
 return {
+["Checking..."]="확인 중...",
+["Downloading..."]="내려받는 중...",
+["Unnamed build"]="이름 없는 빌드",
 ["# bolts reloaded past 6 seconds"]="지난 6초 동안 재장전한 볼트 수",
 ["# bolts reloaded past 8 seconds"]="지난 8초 동안 재장전한 볼트 수",
 ["# different Ammo Types Shot past 10s"]="지난 10초 동안 발사한 탄약 종류 수",
