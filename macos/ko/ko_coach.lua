@@ -584,6 +584,20 @@ local function applyTree(build, plan)
 	return #tt.specList, done
 end
 
+-- Add a socket group without PoB's text paste (which keeps ASCII only and
+-- cannot parse names with commas such as "Kelari, the Tainted Sands").
+local function addGroup(st, label, gems)
+	local g = { label = label, enabled = true, gemList = {} }
+	for _, gem in ipairs(gems) do
+		t_insert(g.gemList, { nameSpec = gem[1], level = gem[2] or 20, quality = 0, enabled = true, count = 1,
+			corrupted = false, corruptLevel = 0, enableGlobal1 = true, enableGlobal2 = true })
+	end
+	if #g.gemList == 0 then return end
+	t_insert(st.socketGroupList, g)
+	if st.ProcessSocketGroup then pcall(st.ProcessSocketGroup, st, g) end
+	st.build.buildFlag = true
+end
+
 local function applySkills(build, plan)
 	local st = build.skillsTab
 	if not st or not st.skillSets then return {} end
@@ -606,12 +620,11 @@ local function applySkills(build, plan)
 			st:SetActiveSkillSet(set.id)
 			for _, sk in ipairs(plan.skills or {}) do
 				if type(sk.skill) == "string" then
-					local lines = { "Label: " .. AI_PREFIX .. " " .. stage[2] }
-					t_insert(lines, s_format("%s %d/0 1", sk.skill, 20))
+					local gems = { { sk.skill, 20 } }
 					for _, sup in ipairs(sk[stage[1]] or {}) do
-						if type(sup) == "string" then t_insert(lines, s_format("%s %d/0 1", sup, 20)) end
+						if type(sup) == "string" then t_insert(gems, { sup, 1 }) end
 					end
-					pcall(st.PasteSocketGroup, st, t_concat(lines, "\n"))
+					addGroup(st, AI_PREFIX .. " " .. stage[2], gems)
 				end
 			end
 			t_insert(created, { id = set.id, stage = stage[2] })

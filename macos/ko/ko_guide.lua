@@ -415,6 +415,20 @@ end
 
 -- ---------------------------------------------------------------- PoB sets
 
+-- Add a socket group without PoB's text paste (which keeps ASCII only and
+-- cannot parse names with commas such as "Kelari, the Tainted Sands").
+local function addGroup(st, label, gems)
+	local g = { label = label, enabled = true, gemList = {} }
+	for _, gem in ipairs(gems) do
+		t_insert(g.gemList, { nameSpec = gem[1], level = gem[2] or 20, quality = 0, enabled = true, count = 1,
+			corrupted = false, corruptLevel = 0, enableGlobal1 = true, enableGlobal2 = true })
+	end
+	if #g.gemList == 0 then return end
+	t_insert(st.socketGroupList, g)
+	if st.ProcessSocketGroup then pcall(st.ProcessSocketGroup, st, g) end
+	st.build.buildFlag = true
+end
+
 local function isGuide(title) return type(title) == "string" and title:sub(1, #PREFIX) == PREFIX end
 
 local function gemLevel(lvl) return m_max(1, m_min(20, m_floor(lvl * 0.28) + 1)) end
@@ -451,9 +465,9 @@ function G.MakeSets(build)
 	st:SetActiveSkillSet(set.id)
 	local gl = gemLevel(lvl)
 	for _, sk in ipairs(G.SkillsAt(build, stage, lvl)) do
-		local lines = { "Label: " .. PREFIX .. " " .. stage.label, s_format("%s %d/0 1", sk.name, gl) }
-		for _, sup in ipairs(sk.supports) do t_insert(lines, s_format("%s %d/0 1", sup.name, gl)) end
-		pcall(st.PasteSocketGroup, st, t_concat(lines, "\n"))
+		local gems = { { sk.name, gl } }
+		for _, sup in ipairs(sk.supports) do t_insert(gems, { sup.name, 1 }) end
+		addGroup(st, "가이드 " .. stageName(stage.label), gems)
 	end
 	st:SetActiveSkillSet(origId)
 	G.skillSetId = set.id
