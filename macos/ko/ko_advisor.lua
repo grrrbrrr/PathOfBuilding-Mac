@@ -283,6 +283,61 @@ end
 
 local SELL_MIN = { divine = 0.1, chaos = 1, exalted = 2, annul = 1, regal = 5 }
 
+-- Trade search -> { amount (median of cheapest), currency, min, count } via cb.
+function A.searchPrice(q, league, cb)
+	local trq = tradeRequests()
+	if not trq or not league then return cb(nil, "시세 조회 불가") end
+	trq:SearchWithQuery("poe2", league, require("dkjson").encode(q), function(items, errMsg)
+		if errMsg or type(items) ~= "table" then return cb(nil, "시세 조회 실패") end
+		local byCur = {}
+		for _, it in ipairs(items) do
+			if it.amount and it.currency then
+				byCur[it.currency] = byCur[it.currency] or {}
+				t_insert(byCur[it.currency], it.amount)
+			end
+		end
+		local best, bestN
+		for cur, list in pairs(byCur) do
+			if not bestN or #list > bestN then best, bestN = cur, #list end
+		end
+		if not best then return cb({ count = 0 }) end
+		local list = byCur[best]
+		t_sort(list)
+		cb({ amount = list[m_max(1, m_floor((#list + 1) / 2))], currency = best, min = list[1], count = #items })
+	end)
+end
+
+function A.currentLeague()
+	return A.lastChar and A.lastChar.league
+end
+
+-- Normal/magic item: a guide base to keep, or a base worth selling to crafters
+local function guideBaseFor(build, item)
+	local G = _G.PoBKoreanGuide
+	if not G or not G.group or not G.Stage then return nil end
+	local stage = G.Stage(build)
+	for _, g in ipairs(stage and G.GearAt(stage, tonumber(build.characterLevel) or 1) or {}) do
+		if not g.unique and g.base == item.baseName then return g end
+	end
+end
+
+local function priceBase(row, league)
+	if not league then row.baseDone = true return end
+	row.basePricing = true
+	local q = { query = { status = { option = "online" }, type = row.item.baseName, stats = {},
+		filters = { type_filters = { filters = { rarity = { option = "normal" } } },
+			misc_filters = { filters = { ilvl = { min = m_max(1, (row.item.itemLevel or 1) - 2) } } } } },
+		sort = { price = "asc" } }
+	A.searchPrice(q, league, function(res)
+		row.basePricing = false
+		row.baseDone = true
+		if res and res.count and res.count > 0 then
+			row.baseAmount, row.baseCurrency = res.amount, res.currency
+			row.basePrice = s_format("%s %s (매물 %d개)", tostring(res.amount), T(res.currency), res.count)
+		end
+	end)
+end
+
 local function priceItem(row, league)
 	local trq = tradeRequests()
 	if not trq or not league then
@@ -442,7 +497,14 @@ local function evaluate(build, charData)
 		if row.slot and row.score >= 0.15 then
 			row.verdict = "EQUIP"
 		elseif row.item.rarity == "NORMAL" or row.item.rarity == "MAGIC" then
-			row.verdict = "TRASH"
+			local g = guideBaseFor(build, row.item)
+			if g then
+				row.verdict = "KEEP_BASE"
+				row.baseNote = s_format("가이드 %s 베이스 · 아이템 레벨 %d", T(g.slot), row.item.itemLevel or 0)
+			else
+				row.verdict = "BASE"
+				if not row.baseDone and not row.basePricing then priceBase(row, charData.league) end
+			end
 		else
 			row.verdict = "PRICE"
 			if not row.priceDone and not row.pricing then
@@ -465,6 +527,12 @@ local function evaluate(build, charData)
 end
 
 local function finalVerdict(row)
+	if row.verdict == "BASE" then
+		if row.basePricing or not row.baseDone then return "PRICING" end
+		local min = row.baseCurrency and SELL_MIN[row.baseCurrency]
+		if row.baseAmount and (not min or row.baseAmount >= min) then return "SELL_BASE" end
+		return "TRASH"
+	end
 	if row.verdict == "PRICE" then
 		if row.pricing or not row.priceDone then return "PRICING" end
 		local min = row.priceCurrency and SELL_MIN[row.priceCurrency]
@@ -508,6 +576,8 @@ local verdictStyle = {
 	EQUIP = { "^x33FF77", "잠깐 끼세요" },
 	SELL = { "^xFFD700", "파세요" },
 	TRASH = { "^x999999", "버리세요" },
+	KEEP_BASE = { "^x70C0FF", "제작용으로 모으세요" },
+	SELL_BASE = { "^xFFD700", "제작 재료로 파세요" },
 	PRICING = { "^x8888FF", "시세 확인 중" },
 }
 
@@ -520,6 +590,10 @@ local function rowText(row)
 		detail = s_format("%s 자리 · %s", T(row.slot), t_concat(row.reasons, ", "))
 	elseif v == "SELL" then
 		detail = "권장가 " .. (row.price or "?")
+	elseif v == "KEEP_BASE" then
+		detail = (row.baseNote or "") .. " · 가이드 창 '목표 템 수치'에서 만드는 법 확인"
+	elseif v == "SELL_BASE" then
+		detail = "흰 베이스 시세 " .. (row.basePrice or "?")
 	elseif v == "PRICING" then
 		detail = "거래소 검색 중..."
 	else
@@ -528,7 +602,7 @@ local function rowText(row)
 	return head, detail
 end
 
-local order = { EQUIP = 1, SELL = 2, PRICING = 3, TRASH = 4 }
+local order = { EQUIP = 1, SELL = 2, SELL_BASE = 3, KEEP_BASE = 4, PRICING = 5, TRASH = 6 }
 
 function A.OpenPopup()
 	A.newCount = 0

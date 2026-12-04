@@ -412,6 +412,7 @@ function G.TargetsAt(build, stage, lvl)
 								local lo, hi = rangeOf(line)
 								if (mod.level or 1) <= ilvl then
 									if not best or (mod.level or 1) > best.level then best = { level = mod.level or 1, lo = lo, hi = hi } end
+
 								elseif not nextT or (mod.level or 1) < nextT.level then
 									nextT = { level = mod.level, lo = lo, hi = hi }
 								end
@@ -419,12 +420,444 @@ function G.TargetsAt(build, stage, lvl)
 						end
 					end
 				end
+				-- per alternative, keep the highest tier that can drop
+				local alts = {}
+				for _, mod in pairs(mods) do
+					local line = mod[1]
+					if type(line) == "string" and not mod[2] and (mod.level or 1) <= ilvl and mod.tradeHashes then
+						local nl = normLine(line)
+						for _, w in ipairs(wants) do
+							if nl == w and baseWeight(mod, base.tags or {}) > 0 then
+								local lo = rangeOf(line)
+								if not alts[w] or (mod.level or 1) > alts[w].level then
+									alts[w] = { hash = next(mod.tradeHashes), lo = lo, level = mod.level or 1 }
+								end
+							end
+						end
+					end
+				end
+				if best then best.alts = alts end
 				t_insert(entry.stats, { text = p, any = GROUPS[key] ~= nil, best = best, nextT = nextT })
 			end
 			t_insert(out, entry)
 		end
 	end
 	return out
+end
+
+-- Item level a base needs so the target tiers can roll on it
+local function neededIlvl(e)
+	local n = 1
+	for _, st in ipairs(e.stats) do if st.best then n = m_max(n, st.best.level) end end
+	return n
+end
+
+-- Trade query: guide base, the first three priorities at the target roll,
+-- usable at the character's level
+function G.TargetQuery(e, lvl)
+	local plain, groups = {}, {}
+	for i, st in ipairs(e.stats) do
+		if i <= 3 and st.best and st.best.alts then
+			if st.any then
+				local g = {}
+				for _, a in pairs(st.best.alts) do t_insert(g, { id = "explicit.stat_" .. a.hash, value = { min = a.lo } }) end
+				if #g > 0 then t_insert(groups, { type = "count", value = { min = 1 }, filters = g }) end
+			else
+				for _, a in pairs(st.best.alts) do t_insert(plain, { id = "explicit.stat_" .. a.hash, value = { min = a.lo } }) end
+			end
+		end
+	end
+	local stats = {}
+	if #plain > 0 then t_insert(stats, { type = "count", value = { min = m_max(1, #plain - (#groups > 0 and 1 or 0)) }, filters = plain }) end
+	for _, g in ipairs(groups) do t_insert(stats, g) end
+	if #stats == 0 then return nil end
+	return { query = { status = { option = "online" }, type = e.base, stats = stats,
+		filters = { type_filters = { filters = { rarity = { option = "nonunique" } } },
+			req_filters = { filters = { lvl = { max = lvl } } } } },
+		sort = { price = "asc" } }
+end
+
+-- cheap enough to just buy while levelling
+local BUY_MAX = { exalted = 2, chaos = 0.5, regal = 3, alch = 3, aug = 10, transmute = 20, wisdom = 50 }
+
+G.prices = {}
+function G.PriceTargets(build)
+	local A = _G.PoBKoreanAdvisor
+	local league = A and A.currentLeague and A.currentLeague()
+	local stage = G.Stage(build)
+	if not A or not A.searchPrice then G.status = "시세 조회 기능을 못 찾았어요" return end
+	if not league then G.status = "'추천'에서 한 번 갱신하면 리그를 알아내서 시세를 볼 수 있어요" return end
+	local lvl = charLevel(build)
+	for _, e in ipairs(G.TargetsAt(build, stage, lvl)) do
+		local q = G.TargetQuery(e, lvl)
+		if q then
+			local key = e.slot
+			G.prices[key] = { pending = true }
+			A.searchPrice(q, league, function(res, err)
+				G.prices[key] = { res = res, err = err, lvl = lvl }
+			end)
+		end
+	end
+	G.status = "거래소에서 부위별 시세 확인 중... (요청 제한 때문에 몇십 초 걸려요)"
+end
+
+local ESSENCE = {
+	["# to maximum life"] = "Essence of the Body", ["#% to fire resistance"] = "Essence of Insulation",
+	["#% to cold resistance"] = "Essence of Thawing", ["#% to lightning resistance"] = "Essence of Grounding",
+	["# to maximum mana"] = "Essence of the Mind",
+}
+
+-- buy / craft / farm for one slot
+function G.Decision(e)
+	local p = G.prices[e.slot]
+	local need = neededIlvl(e)
+	local craft = {}
+	local ess
+	for _, st in ipairs(e.stats) do
+		local k = normLine(st.text:gsub("^Pseudo%s+", ""))
+		if ESSENCE[k] then ess = ESSENCE[k] break end
+		if GROUPS[k] then ess = ESSENCE["#% to fire resistance"] break end
+	end
+	local steps = s_format("흰 %s (아이템 레벨 %d 이상) → %s → %s → %s → %s", T(e.base), need,
+		T("Orb of Transmutation"), T("Orb of Augmentation"), T("Regal Orb"), T("Exalted Orb"))
+	if ess then steps = steps .. s_format("  ^8(첫 옵션 고정: %s)", T("Lesser " .. ess)) end
+	if not p then return nil, steps, need end
+	if p.pending then return "^x8888FF시세 확인 중...", steps, need end
+	if p.err then return "^8" .. p.err, steps, need end
+	local r = p.res
+	if not r or (r.count or 0) == 0 then
+		return "^x70C0FF시장에 없어요 → 이 수치 나올 때까지 파밍하거나 직접 만드세요", steps, need
+	end
+	local max = BUY_MAX[r.currency]
+	if max and r.amount <= max then
+		return s_format("^x33FF77지금 사세요 ^7%s %s ^8(최저 %s, 매물 %d개)", tostring(r.amount), T(r.currency), tostring(r.min), r.count), steps, need
+	end
+	return s_format("^xFFD700비싸요 ^7%s %s ^8(매물 %d개) → 직접 만들거나 파밍하세요", tostring(r.amount), T(r.currency), r.count), steps, need
+end
+
+-- ---------------------------------------------------------------- item filter
+-- Builds a levelling filter from the guide (uniques, bases with the item
+-- level they need, uncut gems, crafting currency) and checks any filter
+-- (pasted or a *.filter file) for items the guide needs that it would hide.
+
+local CLASS = {
+	["Helmet"] = "Helmets", ["Body Armour"] = "Body Armours", ["Gloves"] = "Gloves", ["Boots"] = "Boots",
+	["Ring"] = "Rings", ["Amulet"] = "Amulets", ["Belt"] = "Belts", ["Shield"] = "Shields",
+	["Sceptre"] = "Sceptres", ["Staff"] = "Staves", ["Wand"] = "Wands", ["Focus"] = "Foci",
+	["One Handed Mace"] = "One Hand Maces", ["Two Handed Mace"] = "Two Hand Maces", ["Quarterstaff"] = "Quarterstaves",
+	["Flask"] = "Flasks", ["Charm"] = "Charms", ["Buckler"] = "Bucklers", ["Talisman"] = "Talismans",
+}
+local CURRENCY = { "Orb of Transmutation", "Orb of Augmentation", "Regal Orb", "Exalted Orb", "Chaos Orb",
+	"Divine Orb", "Orb of Alchemy", "Vaal Orb", "Gemcutter's Prism", "Glassblower's Bauble", "Artificer's Orb" }
+local GEMS = { "Uncut Skill Gem", "Uncut Support Gem", "Uncut Spirit Gem" }
+
+local function baseInfo(build, name)
+	local b = build.data.itemBases and build.data.itemBases[name]
+	if not b then return nil end
+	local cls = CLASS[b.type] or (b.type and b.type:find("Flask") and "Flasks") or b.type
+	if b.type == "Flask" and b.subType then cls = b.subType .. " Flasks" end
+	return b, cls
+end
+
+-- Items the guide needs right now: { name, class, base, rarity, ilvl, why, level = "critical"|"useful" }
+function G.CriticalItems(build)
+	local out = {}
+	local stage = G.Stage(build)
+	if not stage then return out end
+	local lvl = charLevel(build)
+	for _, e in ipairs(G.TargetsAt(build, stage, lvl)) do
+		local _, cls = baseInfo(build, e.base)
+		t_insert(out, { name = e.base .. " (레어)", class = cls, base = e.base, rarity = "Rare", ilvl = lvl, why = T(e.slot) .. " 업그레이드", level = "critical" })
+		t_insert(out, { name = e.base .. " (흰색)", class = cls, base = e.base, rarity = "Normal", ilvl = m_max(lvl, neededIlvl(e)), why = T(e.slot) .. " 제작 베이스", level = "useful" })
+	end
+	for _, g in ipairs(G.GearAt(stage, lvl)) do
+		if g.unique then
+			local _, cls = baseInfo(build, g.base)
+			t_insert(out, { name = g.unique, class = cls, base = g.base, rarity = "Unique", ilvl = lvl, why = "가이드 고유템", level = "critical" })
+		elseif g.slot:find("Flask") or g.slot:find("Charm") then
+			local _, cls = baseInfo(build, g.base)
+			t_insert(out, { name = g.base, class = cls, base = g.base, rarity = "Normal", ilvl = lvl, why = T(g.slot), level = "useful" })
+		end
+	end
+	for _, gname in ipairs(GEMS) do
+		t_insert(out, { name = gname, class = gname:gsub("Gem$", "Gems"), base = gname, rarity = "Normal", ilvl = lvl, why = "가이드 스킬·보조 젬", level = "critical" })
+	end
+	for i, c in ipairs(CURRENCY) do
+		t_insert(out, { name = c, class = "Stackable Currency", base = c, rarity = "Normal", ilvl = lvl, why = "제작 재료", level = i <= 4 and "critical" or "useful" })
+	end
+	return out
+end
+
+local function q(s) return '"' .. s .. '"' end
+
+function G.BuildFilter(build)
+	local stage = G.Stage(build)
+	if not stage then return nil end
+	local lvl = charLevel(build)
+	local L = {}
+	local function add(s) t_insert(L, s) end
+	add(s_format("# PoB 한국어판 가이드 필터 — %s / %s / Lv%d / %s", G.group.name, stage.label, lvl, os.date("%Y-%m-%d %H:%M")))
+	add("# 가이드 기준으로 PoB가 만든 레벨링 필터. 레벨업·단계가 바뀌면 PoB에서 다시 만들어 붙여넣으세요.")
+	add("# 색 구분: 초록 = 내 캐릭터에 필요한 템 / 금색·빨강 = 팔면 돈 되는 템 (빨강 S > 금색 A > 노랑 B)")
+	add("#          파랑 = 제작 베이스·재료 / 초록 테두리 + 주황 글자 = 가이드·AI가 고른 고유템")
+	add("")
+	add("# [가치 S] 최고가 화폐 — 빨간 배경, 큰 소리")
+	add('Show\n\tBaseType == "Mirror of Kalandra" "Divine Orb" "Perfect Exalted Orb" "Perfect Chaos Orb" "Perfect Regal Orb" "Hinekora\'s Lock" "Fracturing Orb"')
+	add("\tSetFontSize 45\n\tSetTextColor 255 255 255\n\tSetBorderColor 255 0 0\n\tSetBackgroundColor 200 0 0\n\tPlayAlertSound 6 300\n\tPlayEffect Red\n\tMinimapIcon 0 Red Star")
+	add("")
+	add("# [가치 A] 팔아도 좋은 화폐·재료")
+	add('Show\n\tBaseType == "Exalted Orb" "Chaos Orb" "Orb of Annulment" "Vaal Orb" "Greater Exalted Orb" "Greater Chaos Orb" "Greater Regal Orb" "Orb of Chance"')
+	add("\tSetFontSize 43\n\tSetTextColor 255 215 0\n\tSetBorderColor 255 215 0\n\tSetBackgroundColor 60 45 0\n\tPlayAlertSound 2 250\n\tPlayEffect Yellow\n\tMinimapIcon 1 Yellow Star")
+	add("")
+	add("# [가치 B] 제작 재료로 팔리는 높은 아이템 레벨 장신구 (레어/흰색)")
+	add('Show\n\tClass == "Rings" "Amulets" "Belts"\n\tRarity Normal Rare\n\tItemLevel >= 75')
+	add("\tSetFontSize 40\n\tSetBorderColor 230 200 60\n\tMinimapIcon 2 Yellow Diamond")
+	add("")
+	add("# [가치 B] 경로석·서판·주얼 — 엔드게임 재료")
+	add('Show\n\tClass == "Waystones" "Tablet" "Jewels" "Relics"\n\tSetFontSize 40\n\tSetBorderColor 230 200 60\n\tMinimapIcon 2 Yellow Square')
+	add("")
+	local uniques, rares = {}, {}
+	for _, g in ipairs(G.GearAt(stage, lvl)) do if g.unique then t_insert(uniques, q(g.base)) end end
+	if #uniques > 0 then
+		add("# 가이드 고유템 베이스")
+		add("Show")
+		add("\tRarity Unique")
+		add("\tBaseType == " .. t_concat(uniques, " "))
+		add("\tSetFontSize 45\n\tSetTextColor 175 96 37\n\tSetBorderColor 51 255 119\n\tSetBackgroundColor 0 50 20\n\tPlayAlertSound 3 300\n\tPlayEffect Green\n\tMinimapIcon 0 Green Star")
+		add("")
+	end
+	-- AI coach: items it told you to buy or collect
+	local C = _G.PoBKoreanCoach
+	local plan = C and C.plan
+	if plan then
+		local aiBases, aiUniques = {}, {}
+		local function consider(name)
+			if type(name) ~= "string" then return end
+			name = name:gsub("^%s+", ""):gsub("%s+$", "")
+			if build.data.itemBases[name] then t_insert(aiBases, q(name)) return end
+			for fullName, item in pairs(main.uniqueDB and main.uniqueDB.list or {}) do
+				if (item.title or "") == name then t_insert(aiUniques, q(item.baseName)) return end
+			end
+			for _, c in ipairs(CURRENCY) do if c == name then t_insert(aiBases, q(name)) return end end
+		end
+		for _, b in ipairs(plan.buy or {}) do consider(type(b) == "table" and b.item or b) end
+		for _, c in ipairs(plan.collect or {}) do consider(c) end
+		if #aiUniques > 0 then
+			add("# AI 코치가 고른 고유템 (" .. tostring(C.updated or "") .. ")")
+			add("Show\n\tRarity Unique\n\tBaseType == " .. t_concat(aiUniques, " ") .. "\n\tSetFontSize 45\n\tSetTextColor 175 96 37\n\tSetBorderColor 51 255 119\n\tSetBackgroundColor 0 50 20\n\tPlayAlertSound 3 300\n\tMinimapIcon 0 Green Star")
+			add("")
+		end
+		if #aiBases > 0 then
+			add("# AI 코치가 모으라고 한 템")
+			add("Show\n\tBaseType == " .. t_concat(aiBases, " ") .. "\n\tSetFontSize 42\n\tSetBorderColor 51 255 119\n\tMinimapIcon 1 Green Circle")
+			add("")
+		end
+	end
+	add("# 그 외 고유템 — 시세 확인해서 파세요")
+	add("Show\n\tRarity Unique\n\tSetFontSize 42\n\tSetTextColor 175 96 37\n\tSetBorderColor 230 200 60\n\tMinimapIcon 1 Orange Pentagon")
+	add("")
+	add("# 제작 화폐")
+	add("Show")
+	add("\tClass == \"Stackable Currency\"")
+	local cur = {}
+	for _, c in ipairs(CURRENCY) do t_insert(cur, q(c)) end
+	add("\tBaseType == " .. t_concat(cur, " "))
+	add("\tSetFontSize 42\n\tSetBorderColor 255 215 0\n\tPlayAlertSound 2 200\n\tMinimapIcon 1 Yellow Circle")
+	add("")
+	add("# 에센스")
+	add("Show\n\tBaseType \"Essence\"\n\tSetFontSize 40\n\tSetBorderColor 120 200 255\n\tMinimapIcon 2 Blue Circle")
+	add("")
+	add("# 스킬·보조·정신 젬 (가이드 젬)")
+	local gems = {}
+	for _, g in ipairs(GEMS) do t_insert(gems, q(g)) end
+	add("Show\n\tBaseType == " .. t_concat(gems, " ") .. "\n\tSetFontSize 42\n\tSetBorderColor 30 200 200\n\tPlayAlertSound 6 200\n\tMinimapIcon 1 Cyan Triangle")
+	add("")
+	for _, e in ipairs(G.TargetsAt(build, stage, lvl)) do
+		t_insert(rares, q(e.base))
+		add(s_format("# %s 제작 베이스 (아이템 레벨 %d 이상)", T(e.slot), neededIlvl(e)))
+		add(s_format("Show\n\tBaseType == %s\n\tRarity Normal Magic\n\tItemLevel >= %d\n\tSetFontSize 38\n\tSetBorderColor 112 192 255", q(e.base), neededIlvl(e)))
+		add("")
+	end
+	if #rares > 0 then
+		add("# 가이드 베이스 레어 (업그레이드 후보)")
+		add("Show\n\tRarity Rare\n\tBaseType == " .. t_concat(rares, " ") .. "\n\tSetFontSize 44\n\tSetBorderColor 51 255 119\n\tPlayAlertSound 1 200\n\tMinimapIcon 1 Green Diamond")
+		add("")
+	end
+	add("# 나머지 — 캠페인 중에는 모두 보이게")
+	add("Show")
+	return t_concat(L, "\n") .. "\n"
+end
+
+G.autoFilter = true
+function G.SaveFilter(build, silent)
+	local text = G.BuildFilter(build)
+	if not text then return nil end
+	G.filterMade = true
+	local pathOut = (home and (home .. "/Downloads/") or ((userDir or ".") .. "/")) .. "PoB_가이드_필터.filter"
+	local f = io.open(pathOut, "wb")
+	if f then f:write(text) f:close() end
+	if not silent and type(Copy) == "function" then pcall(Copy, text) end
+	G.status = silent and ("필터 자동 갱신됨 " .. os.date("%H:%M") .. " — 웹 필터에 다시 붙여넣으면 엑박에 반영돼요")
+		or "필터를 만들었어요: 다운로드/PoB_가이드_필터.filter (클립보드에도 복사됨)"
+	if userDir then
+		local m = io.open(userDir .. "/ko_filter_on.txt", "w")
+		if m then m:write("1") m:close() end
+	end
+	return pathOut
+end
+
+-- Minimal filter engine: Show/Hide blocks, BaseType / Class / Rarity /
+-- ItemLevel / AreaLevel / DropLevel conditions, Continue.
+local RARITY = { Normal = 1, Magic = 2, Rare = 3, Unique = 4 }
+
+local function parseFilter(text)
+	local blocks, cur = {}, nil
+	local n = 0
+	for line in (text .. "\n"):gmatch("([^\n]*)\n") do
+		n = n + 1
+		local l = line:gsub("#.*$", ""):gsub("^%s+", ""):gsub("%s+$", "")
+		local kw = l:match("^(%a+)")
+		if kw == "Show" or kw == "Hide" or kw == "Minimal" then
+			cur = { action = kw, line = n, conds = {}, cont = false }
+			t_insert(blocks, cur)
+		elseif cur and kw then
+			if kw == "Continue" then cur.cont = true
+			elseif kw == "BaseType" or kw == "Class" or kw == "Rarity" or kw == "ItemLevel" or kw == "AreaLevel" or kw == "DropLevel" then
+				local rest = l:sub(#kw + 1):gsub("^%s+", "")
+				local op = rest:match("^([<>=!]+)") or ""
+				rest = rest:sub(#op + 1)
+				local vals = {}
+				for qv in rest:gmatch('"([^"]*)"') do t_insert(vals, qv) end
+				if #vals == 0 then for w in rest:gmatch("(%S+)") do t_insert(vals, w) end end
+				t_insert(cur.conds, { kw = kw, op = op, vals = vals })
+			elseif not kw:match("^Set") and not kw:match("^Play") and kw ~= "MinimapIcon" and kw ~= "DisableDropSound" and kw ~= "EnableDropSound" and kw ~= "CustomAlertSound" then
+				cur.unknown = true
+			end
+		end
+	end
+	return blocks
+end
+
+local function numCmp(op, a, b)
+	if op == ">=" then return a >= b elseif op == ">" then return a > b elseif op == "<=" then return a <= b
+	elseif op == "<" then return a < b elseif op == "!=" or op == "!" then return a ~= b end
+	return a == b
+end
+
+local function condMatch(c, it, areaLevel)
+	if c.kw == "BaseType" or c.kw == "Class" then
+		local v = (c.kw == "BaseType") and it.base or it.class
+		if not v then return nil end
+		local hit = false
+		for _, x in ipairs(c.vals) do
+			if c.op == "==" then hit = hit or (v == x) else hit = hit or (v:find(x, 1, true) ~= nil) end
+		end
+		if c.op == "!=" or c.op == "!" then return not hit end
+		return hit
+	elseif c.kw == "Rarity" then
+		local r = RARITY[it.rarity]
+		local hit = false
+		for _, x in ipairs(c.vals) do
+			if RARITY[x] then
+				if c.op == "" or c.op == "==" or c.op == "=" then hit = hit or r == RARITY[x] else hit = hit or numCmp(c.op, r, RARITY[x]) end
+			end
+		end
+		return hit
+	elseif c.kw == "ItemLevel" or c.kw == "AreaLevel" then
+		local v = c.kw == "ItemLevel" and it.ilvl or areaLevel
+		local x = tonumber(c.vals[1])
+		if not x then return nil end
+		return numCmp(c.op, v, x)
+	end
+	return nil
+end
+
+-- -> list of { item, action, line, sure }
+function G.CheckFilter(build, text)
+	local blocks = parseFilter(text)
+	local areaLevel = charLevel(build)
+	local res = {}
+	for _, it in ipairs(G.CriticalItems(build)) do
+		local verdict
+		for _, b in ipairs(blocks) do
+			local ok, unsure = true, b.unknown
+			for _, c in ipairs(b.conds) do
+				local m = condMatch(c, it, areaLevel)
+				if m == false then ok = false break end
+				if m == nil then unsure = true end
+			end
+			if ok and not b.cont then verdict = { action = b.action, line = b.line, sure = not unsure } break end
+		end
+		t_insert(res, { item = it, action = verdict and verdict.action or "Show", line = verdict and verdict.line, sure = verdict == nil or verdict.sure })
+	end
+	return res, #blocks
+end
+
+local function newestFilterFile()
+	if not home then return nil end
+	local best
+	for _, f in ipairs(listFiles(home .. "/Downloads/*.filter")) do
+		if not f.name:find("PoB_가이드_필터", 1, true) and (not best or (f.mod or 0) > (best.mod or 0)) then best = f end
+	end
+	return best and (home .. "/Downloads/" .. best.name)
+end
+
+function G.OpenFilterPopup(text, source)
+	local mk = getMake()
+	local build = currentBuild()
+	local controls = {}
+	local y = 18
+	local function addLine(sx) t_insert(controls, mk("LabelControl", { "TOPLEFT", nil, "TOPLEFT" }, { 20, y, 0, 16 }, sx)) y = y + 18 end
+	addLine("^xFFD700아이템 필터 ^8— 가이드 단계와 레벨에 맞춰 만들고, 쓰는 필터가 중요한 템을 숨기는지 검사해요")
+	addLine("^8엑스박스: pathofexile.com > 아이템 필터에서 내 필터에 붙여넣고 저장 → 엑박에서 그 필터를 구독하면 자동으로 따라와요")
+	addLine("^8한 번 만들면 레벨업·단계 변경·AI 코칭 때마다 다운로드 폴더의 필터 파일이 자동으로 갱신돼요")
+	if G.status ~= "" then addLine("^x33FF77" .. G.status) end
+	y = y + 6
+	if text then
+		local res, nBlocks = G.CheckFilter(build, text)
+		local bad, maybe = {}, {}
+		for _, r in ipairs(res) do
+			if r.action == "Hide" then
+				if r.sure then t_insert(bad, r) else t_insert(maybe, r) end
+			end
+		end
+		addLine(s_format("^7검사한 필터: ^8%s (%d개 규칙)", source or "붙여넣은 필터", nBlocks))
+		if #bad == 0 and #maybe == 0 then
+			addLine("^x33FF77가이드에 필요한 템을 숨기지 않아요")
+		end
+		for _, r in ipairs(bad) do
+			if y > 560 then break end
+			addLine(s_format("%s숨김! ^7%s ^8(%s) — %d번째 줄", r.item.level == "critical" and "^xFF5050큰일나요 " or "^xFF9050주의 ", T(r.item.name), r.item.why, r.line or 0))
+		end
+		for _, r in ipairs(maybe) do
+			if y > 560 then break end
+			addLine(s_format("^xFFD700숨길 수도 ^7%s ^8(%s) — %d번째 줄 조건 확인", T(r.item.name), r.item.why, r.line or 0))
+		end
+	else
+		addLine("^8검사할 필터가 없어요. 아래에서 고르세요.")
+	end
+	y = y + 14
+	controls.make = mk("ButtonControl", nil, { -300, y, 180, 22 }, "가이드 필터 만들기·복사", function()
+		G.SaveFilter(build)
+		main:ClosePopup()
+		G.OpenFilterPopup(G.BuildFilter(build), "방금 만든 가이드 필터")
+	end)
+	controls.paste = mk("ButtonControl", nil, { -100, y, 200, 22 }, "복사한 필터 검사", function()
+		local t = type(Paste) == "function" and Paste() or nil
+		main:ClosePopup()
+		G.OpenFilterPopup(t and t ~= "" and t or nil, "클립보드")
+	end)
+	controls.file = mk("ButtonControl", nil, { 120, y, 200, 22 }, "다운로드 .filter 검사", function()
+		local p = newestFilterFile()
+		local f = p and io.open(p, "rb")
+		local t = f and f:read("*a")
+		if f then f:close() end
+		main:ClosePopup()
+		G.OpenFilterPopup(t, p and p:match("([^/]+)$") or "없음")
+	end)
+	y = y + 30
+	controls.close = mk("ButtonControl", nil, { 0, y, 100, 20 }, "닫기", function() main:ClosePopup() end)
+	main:OpenPopup(900, y + 32, "아이템 필터", controls, nil, nil, "close")
 end
 
 -- ---------------------------------------------------------------- tree badges
@@ -654,11 +1087,16 @@ local function targetLines(build)
 	local stage = G.Stage(build)
 	if not stage then return L end
 	local lvl = charLevel(build)
-	add(s_format("^xFFD700레벨 %d 지역에서 나오는 범위 기준 ^8(최고 등급 하한 이상이면 좋은 템, 다음 등급은 그 지역 레벨부터)", lvl))
-	add("^8베이스는 가이드 추천. 이 수치 이상 붙은 레어/마법템을 주워 끼고, 나머지는 버리세요.")
+	local targets = G.TargetsAt(build, stage, lvl)
+	add(s_format("^xFFD700레벨 %d 기준 목표 ^8(이 수치 이상이면 좋은 템 · ▸ 다음 등급은 그 지역 레벨부터)", lvl))
+	local bases = {}
+	for _, e in ipairs(targets) do t_insert(bases, s_format("%s(ilvl %d+)", T(e.base), neededIlvl(e))) end
+	add("^x70C0FF모을 베이스: ^7" .. t_concat(bases, ", "))
+	add("^8흰색·파란색으로 주워서 상자에 모으세요. 제작 재료로 쓰거나, 아이템 레벨 높은 건 팔 수 있어요.")
 	add("")
-	for _, e in ipairs(G.TargetsAt(build, stage, lvl)) do
-		add(s_format("^xFFD700%s ^7%s ^8(베이스 Lv%d)", T(e.slot), T(e.base), e.baseLevel))
+	for _, e in ipairs(targets) do
+		local decision, steps = G.Decision(e)
+		add(s_format("^xFFD700%s ^7%s ^8(베이스 Lv%d)  %s", T(e.slot), T(e.base), e.baseLevel, decision or "^8['시세 확인'을 누르면 살지/만들지 알려줘요]"))
 		for _, st in ipairs(e.stats) do
 			local name = T(st.text):gsub("%s*[%+%-]?#%%?", ""):gsub("^%s+", "")
 			if st.any then name = name .. " ^8(아무 하나)" end
@@ -666,6 +1104,8 @@ local function targetLines(build)
 			local nx = st.nextT and s_format("  ^8▸ Lv%d부터 %s–%s", st.nextT.level, fmtNum(st.nextT.lo), fmtNum(st.nextT.hi)) or ""
 			add(s_format("   ^7%s  %s%s", name, cur, nx))
 		end
+		local decision, steps = G.Decision(e)
+		if decision and not decision:find("지금 사세요", 1, true) then add("   ^8만들기: ^7" .. steps) end
 	end
 	return L
 end
@@ -799,6 +1239,9 @@ function G.OpenPopup()
 	controls.vs = mk("ButtonControl", nil, { -180, y, 140, 22 }, "가이드 스킬 보기", function() G.Show("SKILLS") end)
 	controls.vi = mk("ButtonControl", nil, { -30, y, 140, 22 }, "가이드 장비 보기", function() G.Show("ITEMS") end)
 	controls.mine = mk("ButtonControl", nil, { 130, y, 160, 22 }, "내 세트로 돌아가기", function() G.ShowMine() end)
+	if G.view == "target" then
+		controls.price = mk("ButtonControl", nil, { 300, y, 110, 22 }, "^x33FF77시세 확인", function() G.PriceTargets(build) reopen() end)
+	end
 	controls.mine.enabled = function() return saved ~= nil end
 	y = y + 30
 	controls.tree = mk("ButtonControl", nil, { -330, y, 140, 20 }, function()
@@ -810,6 +1253,10 @@ function G.OpenPopup()
 	controls.other = mk("ButtonControl", nil, { -180, y, 140, 20 }, function()
 		return G.view == "target" and "^x33FF77지금 할 것 보기" or "^x33FF77목표 템 수치"
 	end, function() G.view = (G.view == "target") and nil or "target" reopen() end)
+	controls.filter = mk("ButtonControl", nil, { -480, y, 140, 20 }, "아이템 필터", function()
+		main:ClosePopup()
+		G.OpenFilterPopup(nil)
+	end)
 	controls.coach = mk("ButtonControl", nil, { -30, y, 140, 20 }, "AI 코치", function()
 		main:ClosePopup()
 		local C = _G.PoBKoreanCoach
@@ -829,6 +1276,22 @@ function G.Tick()
 		pcall(G.OpenPopup)
 	end
 	G.keyWasDown = down
+	-- regenerate the filter file when level, stage or AI plan changes
+	if G.autoFilter and G.group then
+		if G.filterMade == nil and userDir then
+			local m = io.open(userDir .. "/ko_filter_on.txt", "r")
+			G.filterMade = m ~= nil
+			if m then m:close() end
+		end
+		local build = currentBuild()
+		if G.filterMade and build then
+			local stage = G.Stage(build)
+			local C = _G.PoBKoreanCoach
+			local sig = tostring(stage and stage.label) .. "|" .. charLevel(build) .. "|" .. tostring(C and C.updated)
+			if G.filterSig and sig ~= G.filterSig then pcall(G.SaveFilter, build, true) end
+			G.filterSig = sig
+		end
+	end
 end
 
 return G
