@@ -1,4 +1,4 @@
-patch 0.5.5.10
+patch 1.0.0.2
 pathofexile-dat rc=0
 Loading bundles index...
 Creating new bundle cache...
@@ -7,13 +7,13 @@ Loading schema for dat files
 Exporting table "Data/Balance/PassiveSkills"
 Loading from CDN: Folders/data/3E/balance.datc64.bundle.bin ...
 Exporting table "Data/Balance/BaseItemTypes"
-Loading from CDN: Folders/data/09/statdescriptions.bundle.bin ...
+Loading from CDN: Folders/data/A1/statdescriptions.bundle.bin ...
 Exporting table "Data/Balance/Words"
-Loading from CDN: Folders/data/0F/balance.datc64.bundle.bin ...
+Loading from CDN: Folders/data/6F/statdescriptions.bundle.bin ...
 Exporting table "Data/Balance/ActiveSkills"
-Loading from CDN: Folders/data/40/balance.datc64.bundle.bin ...
+Loading from CDN: Folders/data/20/balance.datc64.bundle.bin ...
 Exporting table "Data/Balance/Ascendancy"
-Loading from CDN: Folders/data/0D/balance.datc64.bundle.bin ...
+Loading from CDN: Folders/data/86/balance.datcl64.bundle.bin ...
 Exporting table "Data/Balance/Characters"
 Loading from CDN: Folders/data/7A/balance.datc64.bundle.bin ...
 Exporting table "Data/Balance/WorldAreas"
@@ -21,16 +21,16 @@ Loading from CDN: Folders/data/B9/balance.datc64.bundle.bin ...
 Exporting table "Data/Balance/Korean/PassiveSkills"
 Loading from CDN: Folders/data/C5/balance.datc64.bundle.bin ...
 Exporting table "Data/Balance/Korean/BaseItemTypes"
-Loading from CDN: Folders/data/05/statdescriptions.bundle.bin ...
+Loading from CDN: Folders/data/DA/balance.datc64.bundle.bin ...
 Exporting table "Data/Balance/Korean/Words"
 Loading from CDN: Folders/data/AC/balance.datc64.bundle.bin ...
 Exporting table "Data/Balance/Korean/ActiveSkills"
 Loading from CDN: Folders/data/91/balance.datc64.bundle.bin ...
 Exporting table "Data/Balance/Korean/Ascendancy"
-Loading from CDN: Folders/data/02/statdescriptions.bundle.bin ...
+Loading from CDN: Folders/data/22/statdescriptions.bundle.bin ...
 Exporting table "Data/Balance/Korean/Characters"
 Exporting table "Data/Balance/Korean/WorldAreas"
-Loading from CDN: Folders/data/34/statdescriptions.bundle.bin ...
+Loading from CDN: Folders/data/7F/statdescriptions.bundle.bin ...
 
 
 pathofexile-dat rc=0
@@ -42,60 +42,25 @@ Exporting table "Data/Balance/PassiveSkills"
 Loading from CDN: Folders/data/3E/balance.datc64.bundle.bin ...
 
 
-passive ids via PassiveSkillGraphId 9731
-pathofexile-dat rc=0
+passive ids via PassiveSkillGraphId 10948
+pathofexile-dat rc=1
 Loading bundles index...
 Loading from CDN: Folders/art.bundle.bin ...
-Loading from CDN: Folders/data/F5/statdescriptions.bundle.bin ...
 
+file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24
+            throw new NoFileInfoError(fullPath);
+                  ^
 
-file Data/StatDescriptions/stat_descriptions.csd ok
-pathofexile-dat rc=0
-Loading bundles index...
+NoFileInfoError: The index bundle doesn't contain any information about the path.
+    at FileLoader.getFileContents (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24:19)
+    at async exportFiles (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/export-files.js:30:26)
+    at async main (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/run.js:21:5) {
+  path: 'Art/UIDivinationImages.txt'
+}
 
+Node.js v22.23.5
 
-file Data/StatDescriptions/passive_skill_stat_descriptions.csd ok
-pathofexile-dat rc=0
-Loading bundles index...
-Loading from CDN: Folders/data/47/statdescriptions.bundle.bin ...
-
-
-file Data/StatDescriptions/passive_skill_aura_stat_descriptions.csd ok
-pathofexile-dat rc=0
-Loading bundles index...
-Loading from CDN: Folders/data/4C/statdescriptions.bundle.bin ...
-
-
-file Data/StatDescriptions/skill_stat_descriptions.csd ok
-pathofexile-dat rc=0
-Loading bundles index...
-Loading from CDN: Folders/data/25/statdescriptions.bundle.bin ...
-
-
-file Data/StatDescriptions/gem_stat_descriptions.csd ok
-pathofexile-dat rc=0
-Loading bundles index...
-Loading from CDN: Folders/data/14/statdescriptions.bundle.bin ...
-
-
-file Data/StatDescriptions/active_skill_gem_stat_descriptions.csd ok
-pathofexile-dat rc=0
-Loading bundles index...
-Loading from CDN: Folders/data/43/statdescriptions.bundle.bin ...
-
-
-file Data/StatDescriptions/advanced_mod_stat_descriptions.csd ok
-pathofexile-dat rc=0
-Loading bundles index...
-
-
-file Data/StatDescriptions/meta_gem_stat_descriptions.csd ok
-pathofexile-dat rc=0
-Loading bundles index...
-Loading from CDN: Folders/metadata.bundle.bin ...
-
-
-file Data/StatDescriptions/utility_flask_buff_stat_descriptions.csd ok
+file Data/StatDescriptions/stat_descriptions.csd MISSING
 pathofexile-dat rc=1
 Loading bundles index...
 
@@ -105,60 +70,187 @@ file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/di
 
 NoFileInfoError: The index bundle doesn't contain any information about the path.
     at FileLoader.getFileContents (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24:19)
-    at async exportFiles (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/export-files.js:64:85)
+    at async exportFiles (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/export-files.js:30:26)
     at async main (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/run.js:21:5) {
-  path: 'Data/StatDescriptions/tincture_stat_descriptions.csd'
+  path: 'Art/UIDivinationImages.txt'
+}
+
+Node.js v22.23.5
+
+file Data/StatDescriptions/passive_skill_stat_descriptions.csd MISSING
+pathofexile-dat rc=1
+Loading bundles index...
+
+file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24
+            throw new NoFileInfoError(fullPath);
+                  ^
+
+NoFileInfoError: The index bundle doesn't contain any information about the path.
+    at FileLoader.getFileContents (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24:19)
+    at async exportFiles (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/export-files.js:30:26)
+    at async main (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/run.js:21:5) {
+  path: 'Art/UIDivinationImages.txt'
+}
+
+Node.js v22.23.5
+
+file Data/StatDescriptions/passive_skill_aura_stat_descriptions.csd MISSING
+pathofexile-dat rc=1
+Loading bundles index...
+
+file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24
+            throw new NoFileInfoError(fullPath);
+                  ^
+
+NoFileInfoError: The index bundle doesn't contain any information about the path.
+    at FileLoader.getFileContents (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24:19)
+    at async exportFiles (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/export-files.js:30:26)
+    at async main (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/run.js:21:5) {
+  path: 'Art/UIDivinationImages.txt'
+}
+
+Node.js v22.23.5
+
+file Data/StatDescriptions/skill_stat_descriptions.csd MISSING
+pathofexile-dat rc=1
+Loading bundles index...
+
+file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24
+            throw new NoFileInfoError(fullPath);
+                  ^
+
+NoFileInfoError: The index bundle doesn't contain any information about the path.
+    at FileLoader.getFileContents (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24:19)
+    at async exportFiles (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/export-files.js:30:26)
+    at async main (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/run.js:21:5) {
+  path: 'Art/UIDivinationImages.txt'
+}
+
+Node.js v22.23.5
+
+file Data/StatDescriptions/gem_stat_descriptions.csd MISSING
+pathofexile-dat rc=1
+Loading bundles index...
+
+file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24
+            throw new NoFileInfoError(fullPath);
+                  ^
+
+NoFileInfoError: The index bundle doesn't contain any information about the path.
+    at FileLoader.getFileContents (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24:19)
+    at async exportFiles (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/export-files.js:30:26)
+    at async main (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/run.js:21:5) {
+  path: 'Art/UIDivinationImages.txt'
+}
+
+Node.js v22.23.5
+
+file Data/StatDescriptions/active_skill_gem_stat_descriptions.csd MISSING
+pathofexile-dat rc=1
+Loading bundles index...
+
+file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24
+            throw new NoFileInfoError(fullPath);
+                  ^
+
+NoFileInfoError: The index bundle doesn't contain any information about the path.
+    at FileLoader.getFileContents (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24:19)
+    at async exportFiles (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/export-files.js:30:26)
+    at async main (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/run.js:21:5) {
+  path: 'Art/UIDivinationImages.txt'
+}
+
+Node.js v22.23.5
+
+file Data/StatDescriptions/advanced_mod_stat_descriptions.csd MISSING
+pathofexile-dat rc=1
+Loading bundles index...
+
+file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24
+            throw new NoFileInfoError(fullPath);
+                  ^
+
+NoFileInfoError: The index bundle doesn't contain any information about the path.
+    at FileLoader.getFileContents (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24:19)
+    at async exportFiles (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/export-files.js:30:26)
+    at async main (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/run.js:21:5) {
+  path: 'Art/UIDivinationImages.txt'
+}
+
+Node.js v22.23.5
+
+file Data/StatDescriptions/meta_gem_stat_descriptions.csd MISSING
+pathofexile-dat rc=1
+Loading bundles index...
+
+file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24
+            throw new NoFileInfoError(fullPath);
+                  ^
+
+NoFileInfoError: The index bundle doesn't contain any information about the path.
+    at FileLoader.getFileContents (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24:19)
+    at async exportFiles (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/export-files.js:30:26)
+    at async main (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/run.js:21:5) {
+  path: 'Art/UIDivinationImages.txt'
+}
+
+Node.js v22.23.5
+
+file Data/StatDescriptions/utility_flask_buff_stat_descriptions.csd MISSING
+pathofexile-dat rc=1
+Loading bundles index...
+
+file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24
+            throw new NoFileInfoError(fullPath);
+                  ^
+
+NoFileInfoError: The index bundle doesn't contain any information about the path.
+    at FileLoader.getFileContents (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24:19)
+    at async exportFiles (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/export-files.js:30:26)
+    at async main (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/run.js:21:5) {
+  path: 'Art/UIDivinationImages.txt'
 }
 
 Node.js v22.23.5
 
 file Data/StatDescriptions/tincture_stat_descriptions.csd MISSING
 /home/runner/work/_temp/gamedata:
-total 40
-drwxr-xr-x 7 runner runner 4096 Dec 10 19:54 .
-drwxr-xr-x 5 runner runner 4096 Dec 10 19:54 ..
-drwxr-xr-x 5 runner runner 4096 Dec 10 19:54 _work
-drwxr-xr-x 4 runner runner 4096 Dec 10 19:54 _work_ids_PassiveSkillGraphId
--rw-r--r-- 1 runner runner 4279 Dec 10 19:54 fetch.log
-drwxr-xr-x 2 runner runner 4096 Dec 10 19:54 files
-drwxr-xr-x 2 runner runner 4096 Dec 10 19:54 ids
--rw-r--r-- 1 runner runner    9 Dec 10 19:54 patch.txt
-drwxr-xr-x 4 runner runner 4096 Dec 10 19:54 tables
+total 44
+drwxr-xr-x 7 runner runner  4096 Dec 11 21:05 .
+drwxr-xr-x 5 runner runner  4096 Dec 11 21:05 ..
+drwxr-xr-x 5 runner runner  4096 Dec 11 21:05 _work
+drwxr-xr-x 4 runner runner  4096 Dec 11 21:05 _work_ids_PassiveSkillGraphId
+-rw-r--r-- 1 runner runner 10324 Dec 11 21:05 fetch.log
+drwxr-xr-x 2 runner runner  4096 Dec 11 21:05 files
+drwxr-xr-x 2 runner runner  4096 Dec 11 21:05 ids
+-rw-r--r-- 1 runner runner     8 Dec 11 21:05 patch.txt
+drwxr-xr-x 4 runner runner  4096 Dec 11 21:05 tables
 
 /home/runner/work/_temp/gamedata/files:
-total 42112
-drwxr-xr-x 2 runner runner     4096 Dec 10 19:54 .
-drwxr-xr-x 7 runner runner     4096 Dec 10 19:54 ..
--rw-r--r-- 1 runner runner   886114 Dec 10 19:54 Data@StatDescriptions@active_skill_gem_stat_descriptions.csd
--rw-r--r-- 1 runner runner   146102 Dec 10 19:54 Data@StatDescriptions@advanced_mod_stat_descriptions.csd
--rw-r--r-- 1 runner runner  5076102 Dec 10 19:54 Data@StatDescriptions@gem_stat_descriptions.csd
--rw-r--r-- 1 runner runner    95762 Dec 10 19:54 Data@StatDescriptions@meta_gem_stat_descriptions.csd
--rw-r--r-- 1 runner runner    66062 Dec 10 19:54 Data@StatDescriptions@passive_skill_aura_stat_descriptions.csd
--rw-r--r-- 1 runner runner   654102 Dec 10 19:54 Data@StatDescriptions@passive_skill_stat_descriptions.csd
--rw-r--r-- 1 runner runner  5750524 Dec 10 19:54 Data@StatDescriptions@skill_stat_descriptions.csd
--rw-r--r-- 1 runner runner 30407160 Dec 10 19:54 Data@StatDescriptions@stat_descriptions.csd
--rw-r--r-- 1 runner runner    13056 Dec 10 19:54 Data@StatDescriptions@utility_flask_buff_stat_descriptions.csd
+total 8
+drwxr-xr-x 2 runner runner 4096 Dec 11 21:05 .
+drwxr-xr-x 7 runner runner 4096 Dec 11 21:05 ..
 
 /home/runner/work/_temp/gamedata/tables/English:
-total 1980
-drwxr-xr-x 2 runner runner   4096 Dec 10 19:54 .
-drwxr-xr-x 4 runner runner   4096 Dec 10 19:54 ..
--rw-r--r-- 1 runner runner 109190 Dec 10 19:54 ActiveSkills.json
--rw-r--r-- 1 runner runner   2889 Dec 10 19:54 Ascendancy.json
--rw-r--r-- 1 runner runner 683917 Dec 10 19:54 BaseItemTypes.json
--rw-r--r-- 1 runner runner   1159 Dec 10 19:54 Characters.json
--rw-r--r-- 1 runner runner 894336 Dec 10 19:54 PassiveSkills.json
--rw-r--r-- 1 runner runner 276519 Dec 10 19:54 Words.json
--rw-r--r-- 1 runner runner  38135 Dec 10 19:54 WorldAreas.json
+total 2200
+drwxr-xr-x 2 runner runner    4096 Dec 11 21:05 .
+drwxr-xr-x 4 runner runner    4096 Dec 11 21:05 ..
+-rw-r--r-- 1 runner runner  138015 Dec 11 21:05 ActiveSkills.json
+-rw-r--r-- 1 runner runner    2843 Dec 11 21:05 Ascendancy.json
+-rw-r--r-- 1 runner runner  735372 Dec 11 21:05 BaseItemTypes.json
+-rw-r--r-- 1 runner runner    1159 Dec 11 21:05 Characters.json
+-rw-r--r-- 1 runner runner 1020030 Dec 11 21:05 PassiveSkills.json
+-rw-r--r-- 1 runner runner  284345 Dec 11 21:05 Words.json
+-rw-r--r-- 1 runner runner   48249 Dec 11 21:05 WorldAreas.json
 
 /home/runner/work/_temp/gamedata/tables/Korean:
-total 2004
-drwxr-xr-x 2 runner runner   4096 Dec 10 19:54 .
-drwxr-xr-x 4 runner runner   4096 Dec 10 19:54 ..
--rw-r--r-- 1 runner runner 109108 Dec 10 19:54 ActiveSkills.json
--rw-r--r-- 1 runner runner   2742 Dec 10 19:54 Ascendancy.json
--rw-r--r-- 1 runner runner 693849 Dec 10 19:54 BaseItemTypes.json
--rw-r--r-- 1 runner runner   1201 Dec 10 19:54 Characters.json
--rw-r--r-- 1 runner runner 900546 Dec 10 19:54 PassiveSkills.json
--rw-r--r-- 1 runner runner 284255 Dec 10 19:54 Words.json
--rw-r--r-- 1 runner runner  38970 Dec 10 19:54 WorldAreas.json
+total 2232
+drwxr-xr-x 2 runner runner    4096 Dec 11 21:05 .
+drwxr-xr-x 4 runner runner    4096 Dec 11 21:05 ..
+-rw-r--r-- 1 runner runner  138629 Dec 11 21:05 ActiveSkills.json
+-rw-r--r-- 1 runner runner    2786 Dec 11 21:05 Ascendancy.json
+-rw-r--r-- 1 runner runner  746241 Dec 11 21:05 BaseItemTypes.json
+-rw-r--r-- 1 runner runner    1201 Dec 11 21:05 Characters.json
+-rw-r--r-- 1 runner runner 1029105 Dec 11 21:05 PassiveSkills.json
+-rw-r--r-- 1 runner runner  292242 Dec 11 21:05 Words.json
+-rw-r--r-- 1 runner runner   49268 Dec 11 21:05 WorldAreas.json
