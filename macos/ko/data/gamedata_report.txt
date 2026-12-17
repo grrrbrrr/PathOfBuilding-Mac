@@ -4,15 +4,15 @@ table Characters: 12 rows, +11 names
 table BaseItemTypes: 5921 rows, +4775 names
 table ActiveSkills: 1430 rows, +348 names
 table Words: 3340 rows, +3147 names
-table WorldAreas: 558 rows, +460 names
+table WorldAreas: 558 rows, +461 names
 Data@StatDescriptions@active_skill_gem_stat_descriptions.csd: 313 blocks, +450 templates
 Data@StatDescriptions@advanced_mod_stat_descriptions.csd: 18 blocks, +56 templates
-Data@StatDescriptions@gem_stat_descriptions.csd: 1442 blocks, +1639 templates
+Data@StatDescriptions@gem_stat_descriptions.csd: 1441 blocks, +1637 templates
 Data@StatDescriptions@meta_gem_stat_descriptions.csd: 37 blocks, +45 templates
 Data@StatDescriptions@passive_skill_aura_stat_descriptions.csd: 23 blocks, +31 templates
-Data@StatDescriptions@passive_skill_stat_descriptions.csd: 284 blocks, +181 templates
-Data@StatDescriptions@skill_stat_descriptions.csd: 1957 blocks, +2269 templates
-Data@StatDescriptions@stat_descriptions.csd: 11390 blocks, +11810 templates
+Data@StatDescriptions@passive_skill_stat_descriptions.csd: 280 blocks, +177 templates
+Data@StatDescriptions@skill_stat_descriptions.csd: 1958 blocks, +2271 templates
+Data@StatDescriptions@stat_descriptions.csd: 11396 blocks, +11813 templates
 Data@StatDescriptions@utility_flask_buff_stat_descriptions.csd: 8 blocks, +0 templates
 passive ids: 10948
-TOTAL names=16922 templates=16481 patch=1.0.0.4.3
+TOTAL names=16923 templates=16480 patch=1.0.0.5.2

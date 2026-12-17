@@ -1,4 +1,4 @@
-patch 1.0.0.4.3
+patch 1.0.0.5.2
 pathofexile-dat rc=0
 Loading bundles index...
 Creating new bundle cache...
@@ -13,7 +13,7 @@ Loading from CDN: Folders/data/6F/statdescriptions.bundle.bin ...
 Exporting table "Data/Balance/ActiveSkills"
 Loading from CDN: Folders/data/20/balance.datc64.bundle.bin ...
 Exporting table "Data/Balance/Ascendancy"
-Loading from CDN: Folders/data/99/statdescriptions.bundle.bin ...
+Loading from CDN: Folders/data/2C/balance.datc64.1.bundle.bin ...
 Exporting table "Data/Balance/Characters"
 Loading from CDN: Folders/data/7A/balance.datc64.bundle.bin ...
 Exporting table "Data/Balance/WorldAreas"
@@ -27,10 +27,10 @@ Loading from CDN: Folders/data/AC/balance.datc64.bundle.bin ...
 Exporting table "Data/Balance/Korean/ActiveSkills"
 Loading from CDN: Folders/data/91/balance.datc64.bundle.bin ...
 Exporting table "Data/Balance/Korean/Ascendancy"
-Loading from CDN: Folders/data/1F/statdescriptions.bundle.bin ...
+Loading from CDN: Folders/data/1C/balance.datc64.bundle.bin ...
 Exporting table "Data/Balance/Korean/Characters"
 Exporting table "Data/Balance/Korean/WorldAreas"
-Loading from CDN: Folders/data/7F/statdescriptions.bundle.bin ...
+Loading from CDN: Folders/data/7F/balance.datc64.bundle.bin ...
 
 
 pathofexile-dat rc=0
@@ -56,7 +56,7 @@ Loading bundles index...
 file Data/StatDescriptions/passive_skill_stat_descriptions.csd ok
 pathofexile-dat rc=0
 Loading bundles index...
-Loading from CDN: Folders/data/6B/statdescriptions.bundle.bin ...
+Loading from CDN: Folders/data/statdescriptions.bundle.bin ...
 
 
 file Data/StatDescriptions/passive_skill_aura_stat_descriptions.csd ok
@@ -74,25 +74,23 @@ Loading from CDN: Folders/data/25/statdescriptions.bundle.bin ...
 file Data/StatDescriptions/gem_stat_descriptions.csd ok
 pathofexile-dat rc=0
 Loading bundles index...
-Loading from CDN: Folders/data/3B/statdescriptions.bundle.bin ...
+Loading from CDN: Folders/data/34/statdescriptions.bundle.bin ...
 
 
 file Data/StatDescriptions/active_skill_gem_stat_descriptions.csd ok
 pathofexile-dat rc=0
 Loading bundles index...
-Loading from CDN: Folders/data/0D/statdescriptions.bundle.bin ...
 
 
 file Data/StatDescriptions/advanced_mod_stat_descriptions.csd ok
 pathofexile-dat rc=0
 Loading bundles index...
-Loading from CDN: Folders/data/30/statdescriptions.bundle.bin ...
 
 
 file Data/StatDescriptions/meta_gem_stat_descriptions.csd ok
 pathofexile-dat rc=0
 Loading bundles index...
-Loading from CDN: Folders/data/03/statdescriptions.bundle.bin ...
+Loading from CDN: Folders/data/statdescriptions.1.bundle.bin ...
 
 
 file Data/StatDescriptions/utility_flask_buff_stat_descriptions.csd ok
@@ -115,50 +113,50 @@ Node.js v22.23.5
 file Data/StatDescriptions/tincture_stat_descriptions.csd MISSING
 /home/runner/work/_temp/gamedata:
 total 40
-drwxr-xr-x 7 runner runner 4096 Dec 16 15:29 .
-drwxr-xr-x 5 runner runner 4096 Dec 16 15:29 ..
-drwxr-xr-x 5 runner runner 4096 Dec 16 15:29 _work
-drwxr-xr-x 4 runner runner 4096 Dec 16 15:29 _work_ids_PassiveSkillGraphId
--rw-r--r-- 1 runner runner 4320 Dec 16 15:29 fetch.log
-drwxr-xr-x 2 runner runner 4096 Dec 16 15:29 files
-drwxr-xr-x 2 runner runner 4096 Dec 16 15:29 ids
--rw-r--r-- 1 runner runner   10 Dec 16 15:29 patch.txt
-drwxr-xr-x 4 runner runner 4096 Dec 16 15:29 tables
+drwxr-xr-x 7 runner runner 4096 Dec 17 11:05 .
+drwxr-xr-x 5 runner runner 4096 Dec 17 11:05 ..
+drwxr-xr-x 5 runner runner 4096 Dec 17 11:05 _work
+drwxr-xr-x 4 runner runner 4096 Dec 17 11:05 _work_ids_PassiveSkillGraphId
+-rw-r--r-- 1 runner runner 4180 Dec 17 11:05 fetch.log
+drwxr-xr-x 2 runner runner 4096 Dec 17 11:05 files
+drwxr-xr-x 2 runner runner 4096 Dec 17 11:05 ids
+-rw-r--r-- 1 runner runner   10 Dec 17 11:05 patch.txt
+drwxr-xr-x 4 runner runner 4096 Dec 17 11:05 tables
 
 /home/runner/work/_temp/gamedata/files:
-total 46888
-drwxr-xr-x 2 runner runner     4096 Dec 16 15:29 .
-drwxr-xr-x 7 runner runner     4096 Dec 16 15:29 ..
--rw-r--r-- 1 runner runner   916546 Dec 16 15:29 Data@StatDescriptions@active_skill_gem_stat_descriptions.csd
--rw-r--r-- 1 runner runner   146092 Dec 16 15:29 Data@StatDescriptions@advanced_mod_stat_descriptions.csd
--rw-r--r-- 1 runner runner  5587048 Dec 16 15:29 Data@StatDescriptions@gem_stat_descriptions.csd
--rw-r--r-- 1 runner runner   131222 Dec 16 15:29 Data@StatDescriptions@meta_gem_stat_descriptions.csd
--rw-r--r-- 1 runner runner    66066 Dec 16 15:29 Data@StatDescriptions@passive_skill_aura_stat_descriptions.csd
--rw-r--r-- 1 runner runner   993248 Dec 16 15:29 Data@StatDescriptions@passive_skill_stat_descriptions.csd
--rw-r--r-- 1 runner runner  6649458 Dec 16 15:29 Data@StatDescriptions@skill_stat_descriptions.csd
--rw-r--r-- 1 runner runner 33480670 Dec 16 15:29 Data@StatDescriptions@stat_descriptions.csd
--rw-r--r-- 1 runner runner    13056 Dec 16 15:29 Data@StatDescriptions@utility_flask_buff_stat_descriptions.csd
+total 46884
+drwxr-xr-x 2 runner runner     4096 Dec 17 11:05 .
+drwxr-xr-x 7 runner runner     4096 Dec 17 11:05 ..
+-rw-r--r-- 1 runner runner   916546 Dec 17 11:05 Data@StatDescriptions@active_skill_gem_stat_descriptions.csd
+-rw-r--r-- 1 runner runner   146092 Dec 17 11:05 Data@StatDescriptions@advanced_mod_stat_descriptions.csd
+-rw-r--r-- 1 runner runner  5582120 Dec 17 11:05 Data@StatDescriptions@gem_stat_descriptions.csd
+-rw-r--r-- 1 runner runner   131222 Dec 17 11:05 Data@StatDescriptions@meta_gem_stat_descriptions.csd
+-rw-r--r-- 1 runner runner    66066 Dec 17 11:05 Data@StatDescriptions@passive_skill_aura_stat_descriptions.csd
+-rw-r--r-- 1 runner runner   978250 Dec 17 11:05 Data@StatDescriptions@passive_skill_stat_descriptions.csd
+-rw-r--r-- 1 runner runner  6654404 Dec 17 11:05 Data@StatDescriptions@skill_stat_descriptions.csd
+-rw-r--r-- 1 runner runner 33493450 Dec 17 11:05 Data@StatDescriptions@stat_descriptions.csd
+-rw-r--r-- 1 runner runner    13056 Dec 17 11:05 Data@StatDescriptions@utility_flask_buff_stat_descriptions.csd
 
 /home/runner/work/_temp/gamedata/tables/English:
 total 2200
-drwxr-xr-x 2 runner runner    4096 Dec 16 15:29 .
-drwxr-xr-x 4 runner runner    4096 Dec 16 15:29 ..
--rw-r--r-- 1 runner runner  138015 Dec 16 15:29 ActiveSkills.json
--rw-r--r-- 1 runner runner    2843 Dec 16 15:29 Ascendancy.json
--rw-r--r-- 1 runner runner  735372 Dec 16 15:29 BaseItemTypes.json
--rw-r--r-- 1 runner runner    1159 Dec 16 15:29 Characters.json
--rw-r--r-- 1 runner runner 1020030 Dec 16 15:29 PassiveSkills.json
--rw-r--r-- 1 runner runner  284345 Dec 16 15:29 Words.json
--rw-r--r-- 1 runner runner   48249 Dec 16 15:29 WorldAreas.json
+drwxr-xr-x 2 runner runner    4096 Dec 17 11:05 .
+drwxr-xr-x 4 runner runner    4096 Dec 17 11:05 ..
+-rw-r--r-- 1 runner runner  138015 Dec 17 11:05 ActiveSkills.json
+-rw-r--r-- 1 runner runner    2843 Dec 17 11:05 Ascendancy.json
+-rw-r--r-- 1 runner runner  735365 Dec 17 11:05 BaseItemTypes.json
+-rw-r--r-- 1 runner runner    1159 Dec 17 11:05 Characters.json
+-rw-r--r-- 1 runner runner 1020030 Dec 17 11:05 PassiveSkills.json
+-rw-r--r-- 1 runner runner  284345 Dec 17 11:05 Words.json
+-rw-r--r-- 1 runner runner   48225 Dec 17 11:05 WorldAreas.json
 
 /home/runner/work/_temp/gamedata/tables/Korean:
 total 2232
-drwxr-xr-x 2 runner runner    4096 Dec 16 15:29 .
-drwxr-xr-x 4 runner runner    4096 Dec 16 15:29 ..
--rw-r--r-- 1 runner runner  138630 Dec 16 15:29 ActiveSkills.json
--rw-r--r-- 1 runner runner    2786 Dec 16 15:29 Ascendancy.json
--rw-r--r-- 1 runner runner  746268 Dec 16 15:29 BaseItemTypes.json
--rw-r--r-- 1 runner runner    1201 Dec 16 15:29 Characters.json
--rw-r--r-- 1 runner runner 1029105 Dec 16 15:29 PassiveSkills.json
--rw-r--r-- 1 runner runner  292248 Dec 16 15:29 Words.json
--rw-r--r-- 1 runner runner   49288 Dec 16 15:29 WorldAreas.json
+drwxr-xr-x 2 runner runner    4096 Dec 17 11:05 .
+drwxr-xr-x 4 runner runner    4096 Dec 17 11:05 ..
+-rw-r--r-- 1 runner runner  138630 Dec 17 11:05 ActiveSkills.json
+-rw-r--r-- 1 runner runner    2786 Dec 17 11:05 Ascendancy.json
+-rw-r--r-- 1 runner runner  746268 Dec 17 11:05 BaseItemTypes.json
+-rw-r--r-- 1 runner runner    1201 Dec 17 11:05 Characters.json
+-rw-r--r-- 1 runner runner 1029105 Dec 17 11:05 PassiveSkills.json
+-rw-r--r-- 1 runner runner  292248 Dec 17 11:05 Words.json
+-rw-r--r-- 1 runner runner   49288 Dec 17 11:05 WorldAreas.json
