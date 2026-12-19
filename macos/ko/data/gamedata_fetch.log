@@ -97,66 +97,66 @@ file Data/StatDescriptions/utility_flask_buff_stat_descriptions.csd ok
 pathofexile-dat rc=1
 Loading bundles index...
 
-file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24
+file:///opt/hostedtoolcache/node/22.24.0/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24
             throw new NoFileInfoError(fullPath);
                   ^
 
 NoFileInfoError: The index bundle doesn't contain any information about the path.
-    at FileLoader.getFileContents (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24:19)
-    at async exportFiles (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/export-files.js:72:85)
-    at async main (file:///opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/pathofexile-dat/dist/cli/run.js:21:5) {
+    at FileLoader.getFileContents (file:///opt/hostedtoolcache/node/22.24.0/x64/lib/node_modules/pathofexile-dat/dist/bundles/load-util.js:24:19)
+    at async exportFiles (file:///opt/hostedtoolcache/node/22.24.0/x64/lib/node_modules/pathofexile-dat/dist/cli/export-files.js:72:85)
+    at async main (file:///opt/hostedtoolcache/node/22.24.0/x64/lib/node_modules/pathofexile-dat/dist/cli/run.js:21:5) {
   path: 'Data/StatDescriptions/tincture_stat_descriptions.csd'
 }
 
-Node.js v22.23.5
+Node.js v22.24.0
 
 file Data/StatDescriptions/tincture_stat_descriptions.csd MISSING
 /home/runner/work/_temp/gamedata:
 total 40
-drwxr-xr-x 7 runner runner 4096 Dec 18 10:40 .
-drwxr-xr-x 5 runner runner 4096 Dec 18 10:40 ..
-drwxr-xr-x 5 runner runner 4096 Dec 18 10:40 _work
-drwxr-xr-x 4 runner runner 4096 Dec 18 10:39 _work_ids_PassiveSkillGraphId
--rw-r--r-- 1 runner runner 4180 Dec 18 10:40 fetch.log
-drwxr-xr-x 2 runner runner 4096 Dec 18 10:39 files
-drwxr-xr-x 2 runner runner 4096 Dec 18 10:39 ids
--rw-r--r-- 1 runner runner   10 Dec 18 10:40 patch.txt
-drwxr-xr-x 4 runner runner 4096 Dec 18 10:39 tables
+drwxr-xr-x 7 runner runner 4096 Dec 19 10:10 .
+drwxr-xr-x 5 runner runner 4096 Dec 19 10:10 ..
+drwxr-xr-x 5 runner runner 4096 Dec 19 10:10 _work
+drwxr-xr-x 4 runner runner 4096 Dec 19 10:10 _work_ids_PassiveSkillGraphId
+-rw-r--r-- 1 runner runner 4180 Dec 19 10:10 fetch.log
+drwxr-xr-x 2 runner runner 4096 Dec 19 10:10 files
+drwxr-xr-x 2 runner runner 4096 Dec 19 10:10 ids
+-rw-r--r-- 1 runner runner   10 Dec 19 10:10 patch.txt
+drwxr-xr-x 4 runner runner 4096 Dec 19 10:10 tables
 
 /home/runner/work/_temp/gamedata/files:
 total 46884
-drwxr-xr-x 2 runner runner     4096 Dec 18 10:39 .
-drwxr-xr-x 7 runner runner     4096 Dec 18 10:40 ..
--rw-r--r-- 1 runner runner   916546 Dec 18 10:39 Data@StatDescriptions@active_skill_gem_stat_descriptions.csd
--rw-r--r-- 1 runner runner   146092 Dec 18 10:39 Data@StatDescriptions@advanced_mod_stat_descriptions.csd
--rw-r--r-- 1 runner runner  5582120 Dec 18 10:39 Data@StatDescriptions@gem_stat_descriptions.csd
--rw-r--r-- 1 runner runner   131222 Dec 18 10:39 Data@StatDescriptions@meta_gem_stat_descriptions.csd
--rw-r--r-- 1 runner runner    66066 Dec 18 10:39 Data@StatDescriptions@passive_skill_aura_stat_descriptions.csd
--rw-r--r-- 1 runner runner   978250 Dec 18 10:39 Data@StatDescriptions@passive_skill_stat_descriptions.csd
--rw-r--r-- 1 runner runner  6654404 Dec 18 10:39 Data@StatDescriptions@skill_stat_descriptions.csd
--rw-r--r-- 1 runner runner 33493450 Dec 18 10:39 Data@StatDescriptions@stat_descriptions.csd
--rw-r--r-- 1 runner runner    13056 Dec 18 10:39 Data@StatDescriptions@utility_flask_buff_stat_descriptions.csd
+drwxr-xr-x 2 runner runner     4096 Dec 19 10:10 .
+drwxr-xr-x 7 runner runner     4096 Dec 19 10:10 ..
+-rw-r--r-- 1 runner runner   916546 Dec 19 10:10 Data@StatDescriptions@active_skill_gem_stat_descriptions.csd
+-rw-r--r-- 1 runner runner   146092 Dec 19 10:10 Data@StatDescriptions@advanced_mod_stat_descriptions.csd
+-rw-r--r-- 1 runner runner  5582120 Dec 19 10:10 Data@StatDescriptions@gem_stat_descriptions.csd
+-rw-r--r-- 1 runner runner   131222 Dec 19 10:10 Data@StatDescriptions@meta_gem_stat_descriptions.csd
+-rw-r--r-- 1 runner runner    66066 Dec 19 10:10 Data@StatDescriptions@passive_skill_aura_stat_descriptions.csd
+-rw-r--r-- 1 runner runner   978250 Dec 19 10:10 Data@StatDescriptions@passive_skill_stat_descriptions.csd
+-rw-r--r-- 1 runner runner  6654404 Dec 19 10:10 Data@StatDescriptions@skill_stat_descriptions.csd
+-rw-r--r-- 1 runner runner 33493450 Dec 19 10:10 Data@StatDescriptions@stat_descriptions.csd
+-rw-r--r-- 1 runner runner    13056 Dec 19 10:10 Data@StatDescriptions@utility_flask_buff_stat_descriptions.csd
 
 /home/runner/work/_temp/gamedata/tables/English:
 total 2200
-drwxr-xr-x 2 runner runner    4096 Dec 18 10:39 .
-drwxr-xr-x 4 runner runner    4096 Dec 18 10:39 ..
--rw-r--r-- 1 runner runner  138015 Dec 18 10:39 ActiveSkills.json
--rw-r--r-- 1 runner runner    2843 Dec 18 10:39 Ascendancy.json
--rw-r--r-- 1 runner runner  735365 Dec 18 10:39 BaseItemTypes.json
--rw-r--r-- 1 runner runner    1159 Dec 18 10:39 Characters.json
--rw-r--r-- 1 runner runner 1020030 Dec 18 10:39 PassiveSkills.json
--rw-r--r-- 1 runner runner  284345 Dec 18 10:39 Words.json
--rw-r--r-- 1 runner runner   48225 Dec 18 10:39 WorldAreas.json
+drwxr-xr-x 2 runner runner    4096 Dec 19 10:10 .
+drwxr-xr-x 4 runner runner    4096 Dec 19 10:10 ..
+-rw-r--r-- 1 runner runner  138015 Dec 19 10:10 ActiveSkills.json
+-rw-r--r-- 1 runner runner    2843 Dec 19 10:10 Ascendancy.json
+-rw-r--r-- 1 runner runner  735365 Dec 19 10:10 BaseItemTypes.json
+-rw-r--r-- 1 runner runner    1159 Dec 19 10:10 Characters.json
+-rw-r--r-- 1 runner runner 1020030 Dec 19 10:10 PassiveSkills.json
+-rw-r--r-- 1 runner runner  284345 Dec 19 10:10 Words.json
+-rw-r--r-- 1 runner runner   48225 Dec 19 10:10 WorldAreas.json
 
 /home/runner/work/_temp/gamedata/tables/Korean:
 total 2232
-drwxr-xr-x 2 runner runner    4096 Dec 18 10:39 .
-drwxr-xr-x 4 runner runner    4096 Dec 18 10:39 ..
--rw-r--r-- 1 runner runner  138630 Dec 18 10:39 ActiveSkills.json
--rw-r--r-- 1 runner runner    2786 Dec 18 10:39 Ascendancy.json
--rw-r--r-- 1 runner runner  746268 Dec 18 10:39 BaseItemTypes.json
--rw-r--r-- 1 runner runner    1201 Dec 18 10:39 Characters.json
--rw-r--r-- 1 runner runner 1029105 Dec 18 10:39 PassiveSkills.json
--rw-r--r-- 1 runner runner  292248 Dec 18 10:39 Words.json
--rw-r--r-- 1 runner runner   49288 Dec 18 10:39 WorldAreas.json
+drwxr-xr-x 2 runner runner    4096 Dec 19 10:10 .
+drwxr-xr-x 4 runner runner    4096 Dec 19 10:10 ..
+-rw-r--r-- 1 runner runner  138630 Dec 19 10:10 ActiveSkills.json
+-rw-r--r-- 1 runner runner    2786 Dec 19 10:10 Ascendancy.json
+-rw-r--r-- 1 runner runner  746268 Dec 19 10:10 BaseItemTypes.json
+-rw-r--r-- 1 runner runner    1201 Dec 19 10:10 Characters.json
+-rw-r--r-- 1 runner runner 1029105 Dec 19 10:10 PassiveSkills.json
+-rw-r--r-- 1 runner runner  292248 Dec 19 10:10 Words.json
+-rw-r--r-- 1 runner runner   49288 Dec 19 10:10 WorldAreas.json
